@@ -99,12 +99,26 @@ def essential_bul(p1, p2, K1, K2, esik_px: float = 1.5) -> tuple[np.ndarray | No
     if len(p1) < 8:
         return None, np.zeros(len(p1), bool)
     f = (K1[0, 0] + K2[0, 0]) / 2
+    x1, x2 = normalize_et(p1, K1), normalize_et(p2, K2)
     cv2.setRNGSeed(0)
-    E, m = cv2.findEssentialMat(normalize_et(p1, K1), normalize_et(p2, K2), np.eye(3),
-                                method=cv2.RANSAC, prob=0.999, threshold=esik_px / f)
+    # RANSAC'ın seçtiği 5 noktanın hepsi iki görüntüde de aynı yerdeyse (x1 = x2) denklem
+    # belirsizdir ve OpenCV istisna fırlatır. Örnekleme sırası OpenCV içinde sabit olduğundan
+    # noktalar karıştırılıp yeniden denenir; yine olmazsa çift elenir.
+    rng, sira = np.random.default_rng(0), np.arange(len(p1))
+    for _ in range(10):
+        try:
+            E, m = cv2.findEssentialMat(x1[sira], x2[sira], np.eye(3),
+                                        method=cv2.RANSAC, prob=0.999, threshold=esik_px / f)
+            break
+        except cv2.error:
+            sira = rng.permutation(len(p1))
+    else:
+        return None, np.zeros(len(p1), bool)
     if E is None or E.shape[0] < 3:
         return None, np.zeros(len(p1), bool)
-    return E[:3], m.ravel().astype(bool)
+    ic = np.zeros(len(p1), bool)
+    ic[sira] = m.ravel().astype(bool)
+    return E[:3], ic
 
 
 def e_ayristir(E: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:

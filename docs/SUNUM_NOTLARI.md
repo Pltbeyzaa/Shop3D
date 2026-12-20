@@ -168,7 +168,24 @@ Terrazzo saksıda 18 görüntüde 15–18° açı hatası kaldı. Adım adım d�
 
 > **Canlı demoda terrazzo saksıyı 18 görüntüyle çalıştırmayın.** 36 görüntü kullanın ya da "Kayıtlı sonuç" ekranını açın.
 
-Terrazzo saksı, 18 görüntü, COLMAP, altı çalıştırma: yalnızca biri doğruydu (0,15°). Dördünün ölçülen açı hatası 39,9° / 43,2° / 43,2° / 49,9°; arayüz testindeki modelin açısı ölçülmedi ama gözle görülür biçimde bozuktu. Hepsinde 18/18 kamera "yerleşmiş" görünüyordu. 36 görüntüde ise iki bağımsız çalıştırma neredeyse aynı çıktı (8540 ve 8543 nokta; 0,044° ve 0,043°). Olası nedenler RANSAC'ın rastgeleliği ve çok iş parçacıklı çalışmadır; sınanmadı. Bu yüzden tablodaki her satır **tek bir çalıştırmanın** sonucudur; küçük farklara anlam yüklenmemelidir.
+Terrazzo saksı, 18 görüntü, COLMAP, altı çalıştırma: yalnızca biri doğruydu (0,15°). Dördünün ölçülen açı hatası 39,9° / 43,2° / 43,2° / 49,9°; arayüz testindeki modelin açısı ölçülmedi ama gözle görülür biçimde bozuktu. Hepsinde 18/18 kamera "yerleşmiş" görünüyordu. 36 görüntüde ise iki bağımsız çalıştırma neredeyse aynı çıktı (8540 ve 8543 nokta; 0,044° ve 0,043°). Bu yüzden tablodaki her satır **tek bir çalıştırmanın** sonucudur; küçük farklara anlam yüklenmemelidir.
+
+**Tek iş parçacıklı mapper denemesi** (terrazzo, 18 görüntü, COLMAP, tohum 0). Önce bütün hat, yalnızca mapper tek iş parçacıklı olarak 3 kez çalıştırıldı:
+
+| çalıştırma | kamera | nokta | açı hatası |
+|---:|---:|---:|---:|
+| 1 | 18/18 | 2296 | 46,0° |
+| 2 | 18/18 | 3138 | 43,2° |
+| 3 | 18/18 | 3074 | 46,8° |
+
+Sonuçlar ne tutarlı ne doğru. SIFT özellikleri üç çalıştırmada aynıydı, ama eşleştirme tablosu ve görüntülerin veritabanındaki numaraları farklıydı; yani mapper'a giden girdi değişiyordu. Girdiyi sabitlemek için 1. çalıştırmanın veritabanıyla yalnızca mapper yinelendi:
+
+| mapper (aynı veritabanı) | nokta (3 çalıştırma) | açı hatası |
+|:---|:---|:---|
+| tek iş parçacığı | 2160 / 2160 / 2160 | 47,4° / 47,4° / 47,4° |
+| çok iş parçacığı | 2296 / 2160 / 2160 | 46,0° / 47,4° / 47,4° |
+
+Bu, SfM'in RANSAC ve çok iş parçacıklı çalışmaya bağlı deterministik olmama durumudur: değişkenlik hem mapper'dan önceki adımlardan hem mapper'ın kendisinden geliyor. Tek iş parçacığı sonucu yinelenebilir yapabilir ama **doğru yapmaz**; asıl sorun 18 görüntünün bu dokuya yetmemesidir. Ayar bu yüzden arayüzde varsayılan yapılmadı. Deneme küçüktür (satır başına 3 çalıştırma).
 
 ### 13.7 Diğer sınırlılıklar
 
@@ -176,6 +193,7 @@ Terrazzo saksı, 18 görüntü, COLMAP, altı çalıştırma: yalnızca biri do�
 - **Dokusuz ürünler:** Tamamen beyaz ya da rugan ürünlerde az özellik bulunur; nokta bulutu seyrek kalır ya da hiç oluşmaz. Siyah laptop çantası bunun örneğidir. Beyaz vazo beklediğimizden iyi çıktı: 18 görüntüde kendi hattımız 18/18 kamerayı ~1° hatayla yerleştirdi, COLMAP ise 4 kamerada kaldı; 36 ve 72 görüntüde COLMAP de doğru kurdu (0,1–0,2°). Yüzeyindeki kabartma yeterli doku sağlıyor olabilir.
 - **Silindirik ürünler:** Saksı ve vazonun biçimi dönmeye karşı neredeyse değişmez, dönme bilgisi yalnızca dokudan gelir. Ayakkabı biçimi bu açıdan daha elverişlidir, ama bunu sınamadık.
 - **Temizlik filtresi:** İlk sürümde yarıçap, ortanca en yakın komşu uzaklığına bağlıydı. COLMAP bulutunda üst üste binen noktalar bu ortancayı çok küçülttüğü için terrazzo bulutunda 8540 noktadan 2423'ü kalıyordu. Yarıçap köşegene bağlanınca 8408 nokta kalıyor (beton saksı: 4935 → 4770) ve "Kayıtlı sonuç" ekranı temizlik açık başlıyor. Ayar yalnızca bu iki modelde denendi.
+- **ORB ve hareketsiz eşleşmeler:** Taş saksı / ORB / 72 denemesi `cv2.findEssentialMat` içinde çöküyordu. Hatayı veren görüntü çiftinde 1058 eşleşmenin 408'i iki karede de aynı pikseldeydi. RANSAC'ın seçtiği 5 noktanın hepsi böyleyse E belirsiz kalır ve OpenCV'nin polinom çözücüsü istisna fırlatır. Artık noktalar karıştırılıp yeniden deneniyor, 10 denemede olmazsa çift eleniyor. Deneme tamamlanıyor ama model yanlış: 72/72 kamera, 16014 nokta, 34,8° açı hatası.
 - **Seyrek bulut:** Sonuç yüzey (mesh) değil, nokta bulutudur. Ölçek gerçek santimetre değildir.
 
 <!-- SONUCLAR -->
@@ -240,5 +258,5 @@ Doğru kurulan modeller:
 - **SIFT ve ORB:** ORB biraz daha hızlı ama geri izdüşüm hatası daha yüksek (72 görüntüde ortanca 0,63 px, SIFT'te 0,35 px) ve 72 görüntüde yalnızca 2 doğru model verdi.
 - **Ürün etkisi:** Beton saksı 18 görüntü ve üzerinde bütün yöntemlerle doğru kuruldu. Siyah çanta hiçbir denemede kurulamadı. Taş saksı (ince, tekrarlı kumaş dokusu) 12 denemenin yalnızca birinde doğru çıktı.
 
-**Süreleri okurken dikkat:** Taş saksı COLMAP'te 36 görüntüde 673 s sürdü, 72 görüntüde 900 s sınırını aşıp ortalamaya girmedi. COLMAP'in 72 görüntüde 36'dan hızlı görünmesinin nedeni budur. Bir ORB denemesi de (taş saksı, 72) OpenCV hatasıyla durdu ve başarısız sayıldı.
+**Süreleri okurken dikkat:** Taş saksı COLMAP'te 36 görüntüde 673 s sürdü, 72 görüntüde 900 s sınırını aşıp ortalamaya girmedi. COLMAP'in 72 görüntüde 36'dan hızlı görünmesinin nedeni budur. Bir ORB denemesi de (taş saksı, 72) OpenCV hatasıyla durdu ve başarısız sayıldı. Hata sonradan giderildi: deneme artık tamamlanıyor ama model yine yanlış (72/72 kamera, 34,8°). Doğru model sayısı değişmediği için tablo eski hâliyle bırakıldı.
 

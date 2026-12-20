@@ -142,7 +142,7 @@ Doğru kurulan modeller:
 - **SIFT ve ORB:** ORB biraz daha hızlı ama geri izdüşüm hatası daha yüksek (72 görüntüde ortanca 0,63 px, SIFT'te 0,35 px) ve 72 görüntüde yalnızca 2 doğru model verdi.
 - **Ürün etkisi:** Beton saksı 18 görüntü ve üzerinde bütün yöntemlerle doğru kuruldu. Siyah çanta hiçbir denemede kurulamadı. Taş saksı (ince, tekrarlı kumaş dokusu) 12 denemenin yalnızca birinde doğru çıktı.
 
-**Süreleri okurken dikkat:** Taş saksı COLMAP'te 36 görüntüde 673 s sürdü, 72 görüntüde 900 s sınırını aşıp ortalamaya girmedi. COLMAP'in 72 görüntüde 36'dan hızlı görünmesinin nedeni budur. Bir ORB denemesi de (taş saksı, 72) OpenCV hatasıyla durdu ve başarısız sayıldı.
+**Süreleri okurken dikkat:** Taş saksı COLMAP'te 36 görüntüde 673 s sürdü, 72 görüntüde 900 s sınırını aşıp ortalamaya girmedi. COLMAP'in 72 görüntüde 36'dan hızlı görünmesinin nedeni budur. Bir ORB denemesi de (taş saksı, 72) OpenCV hatasıyla durdu ve başarısız sayıldı. Hata sonradan giderildi: deneme artık tamamlanıyor ama model yine yanlış (72/72 kamera, 34,8°). Doğru model sayısı değişmediği için tablo eski hâliyle bırakıldı.
 
 
 ## Sınırlılıklar
@@ -150,7 +150,7 @@ Doğru kurulan modeller:
 - **Tekrarlayan doku:** Terrazzo saksının dokusu yaklaşık 80°'de bir tekrar ediyor; uzak kareler arasında RANSAC'ı bile geçen sahte eşleşmeler oluşuyor. Eşleştirme bu yüzden 45° ile sınırlı. Ayrıntılı analiz `docs/SUNUM_NOTLARI.md` bölüm 13'te.
 - **Az görüntü:** 9 görüntü (40° aralık) hiçbir üründe doğru model vermedi.
 - **Geri izdüşüm hatası yanıltabilir:** 1 pikselin altında hatası olan ama kamera açıları onlarca derece yanlış modeller gördük.
-- **Kararsızlık:** Terrazzo saksı 18 görüntüde güvenilir değil: altı COLMAP çalıştırmasının yalnızca biri doğru çıktı. 36 görüntüde iki bağımsız çalıştırma aynı doğrulukta çıktı.
+- **Kararsızlık:** Terrazzo saksı 18 görüntüde güvenilir değil: altı COLMAP çalıştırmasının yalnızca biri doğru çıktı; mapper'ı tek iş parçacığına indirmek de düzeltmedi (3 denemede 43–47°). 36 görüntüde iki bağımsız çalıştırma aynı doğrulukta çıktı.
 - **Dokusuz ve parlak ürünler:** Tamamen beyaz ya da rugan ayakkabılarda nokta bulutunun seyrek çıkması beklenir. Siyah çantada 12 denemenin hiçbiri doğru model vermedi.
 - **Temizlik ayarı iki modelde sınandı:** Güncel ayarla kayıtlı terrazzo modelinde 8540 noktanın 8408'i, beton saksıda 4935 noktanın 4770'i kalıyor. Öteki ürünlerde denenmedi; ham bulut arayüzde anahtarla açılabilir.
 - Sonuç seyrek nokta bulutudur; mesh ve gerçek ölçek yoktur.
