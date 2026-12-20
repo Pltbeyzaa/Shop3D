@@ -116,7 +116,7 @@ Bu ifade, **ürün sabitken** kameranın $R = R_c R_z(\theta)$, $t = t_c$ pozund
 ## 12. Nokta bulutu temizliği – `src/pointcloud.py`
 
 - İstatistiksel: komşularına ortalama uzaklığı $\mu + 2\sigma$'dan büyük olanlar atılır.
-- Yarıçap: belirli yarıçapta yeterli komşusu olmayanlar atılır. Yarıçap sahneye göre ölçeklenir, çünkü SfM'in birimi keyfidir.
+- Yarıçap: $r$ yarıçapında en az 3 komşusu olmayanlar atılır. SfM'in birimi keyfi olduğundan $r$ bulutun boyutuna bağlıdır: $r = 0{,}04 \times$ köşegen (her eksende 2.–98. yüzdelik kutusu, istatistiksel temizlikten sonra).
 - DBSCAN: en büyük yoğun küme ürün kabul edilir.
 
 ## 13. Sınırlılıklar ve gözlemler (projenin en önemli bulgusu)
@@ -175,7 +175,7 @@ Terrazzo saksı, 18 görüntü, COLMAP, altı çalıştırma: yalnızca biri do�
 - **Ayakkabıda test edilmedi.** ABO'nun 360° alt kümesinde ayakkabı yok.
 - **Dokusuz ürünler:** Tamamen beyaz ya da rugan ürünlerde az özellik bulunur; nokta bulutu seyrek kalır ya da hiç oluşmaz. Siyah laptop çantası bunun örneğidir. Beyaz vazo beklediğimizden iyi çıktı: 18 görüntüde kendi hattımız 18/18 kamerayı ~1° hatayla yerleştirdi, COLMAP ise 4 kamerada kaldı; 36 ve 72 görüntüde COLMAP de doğru kurdu (0,1–0,2°). Yüzeyindeki kabartma yeterli doku sağlıyor olabilir.
 - **Silindirik ürünler:** Saksı ve vazonun biçimi dönmeye karşı neredeyse değişmez, dönme bilgisi yalnızca dokudan gelir. Ayakkabı biçimi bu açıdan daha elverişlidir, ama bunu sınamadık.
-- **Temizlik filtresi:** Yarıçap filtresi COLMAP'in terrazzo bulutunda 8540 noktanın 6117'sini, bu arada ahşap ayakları da siliyor. Nedeni araştırılmadı (yapılacak iş). Bu yüzden "Kayıtlı sonuç" ekranında temizlik kapalı başlar.
+- **Temizlik filtresi:** İlk sürümde yarıçap, ortanca en yakın komşu uzaklığına bağlıydı. COLMAP bulutunda üst üste binen noktalar bu ortancayı çok küçülttüğü için terrazzo bulutunda 8540 noktadan 2423'ü kalıyordu. Yarıçap köşegene bağlanınca 8408 nokta kalıyor (beton saksı: 4935 → 4770) ve "Kayıtlı sonuç" ekranı temizlik açık başlıyor. Ayar yalnızca bu iki modelde denendi.
 - **Seyrek bulut:** Sonuç yüzey (mesh) değil, nokta bulutudur. Ölçek gerçek santimetre değildir.
 
 <!-- SONUCLAR -->
@@ -185,11 +185,13 @@ Bütün denemeler (60/60) tamamlandı.
 
 ABO'nun 5 ürünü, üç hat ve dört görüntü sayısı. **"Doğru model"**: kameraların en az %90'ı yerleşmiş *ve* gerçek dönüş açılarına göre hata 5°'den küçük. Her satır tek çalıştırmadır; iki deneme aynı anda, 6'şar iş parçacığıyla çalıştı.
 
+`planter_cc4b362e` / COLMAP / 18 denemesinin geri izdüşüm hatası geçersizdi (derinliği ≤ 0 olan noktalar) ve ortancaya katılmadı. `outputs/05_degerlendirme.md` içindeki `temiz_nokta` sütunu eski temizlik ayarıyla hesaplandı; denemeler yeni ayarla yeniden çalıştırılmadı.
+
 | yontem      |   goruntu | doğru model   |   kamera oranı (%) |   ort. nokta |   ortanca hata (px) |   ortanca açı hatası (°) |   ort. süre (s) |
 |:------------|----------:|:--------------|-------------------:|-------------:|--------------------:|-------------------------:|----------------:|
 | colmap      |        72 | 3/5           |                 61 |         7726 |                0.45 |                     0.09 |           195.2 |
 | colmap      |        36 | 3/5           |                 81 |         7440 |                0.43 |                     0.19 |           213.7 |
-| colmap      |        18 | 1/5           |                 48 |         2072 |                0.54 |                     6.96 |            73.6 |
+| colmap      |        18 | 1/5           |                 48 |         2072 |                0.4  |                     6.96 |            73.6 |
 | colmap      |         9 | 0/5           |                 40 |          361 |                0.74 |                    66.82 |            39.9 |
 | opencv-orb  |        72 | 2/5           |                 75 |        18616 |                0.63 |                     5.77 |           170   |
 | opencv-orb  |        36 | 3/5           |                 84 |        11997 |                0.59 |                     2.27 |           106.6 |

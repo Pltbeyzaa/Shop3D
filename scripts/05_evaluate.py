@@ -47,6 +47,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ETIKET = {"colmap": "COLMAP (SIFT)", "opencv-sift": "Kendi SfM (SIFT)", "opencv-orb": "Kendi SfM (ORB)"}
+GECERSIZ_HATA = 1e6  # piksel; üstü gerçek hata değil, derinliği <= 0 olan noktaların izidir
+TEMIZ_NOTU = ("`temiz_nokta` sütunu eski temizlik ayarıyla hesaplandı (yarıçap = 6 x ortanca en yakın komşu "
+              "uzaklığı, en az 4 komşu). Güncel ayar (yarıçap = 0,04 x köşegen, en az 3 komşu) farklı sayılar "
+              "verir; denemeler yeniden çalıştırılmadı.")
 RENK = {"colmap": "#2a78d6", "opencv-sift": "#eb6834", "opencv-orb": "#1baf7a"}
 
 
@@ -79,6 +83,13 @@ def dene(klasor: pathlib.Path, yontem: str, ozellik: str, n: int) -> dict:
 def rapor(df: pd.DataFrame) -> None:
     cikti = KOK / "outputs"
     df = df.copy()
+    gecersiz = df["hata_px"] > GECERSIZ_HATA
+    notlar = [TEMIZ_NOTU] + [
+        f"{s.urun} / {s.yontem} / {s.goruntu}: `hata_px` geçersiz olduğu için boş bırakıldı ve ortancaya katılmadı. "
+        "Bazı noktaların derinliği <= 0 çıkmış ve ortalamayı bozmuş; deneme kaydında nokta başına hata "
+        "bulunmadığından doğru değer geri hesaplanamıyor."
+        for s in df[gecersiz].itertuples()]
+    df.loc[gecersiz, "hata_px"] = float("nan")
     df.to_csv(cikti / "05_degerlendirme.csv", index=False, encoding="utf-8-sig")
     df["doğru"] = (df["kamera"] >= 0.9 * df["goruntu"]) & (df["aci_hatasi"] < 5)
     grup = df.groupby(["yontem", "goruntu"])
@@ -91,7 +102,7 @@ def rapor(df: pd.DataFrame) -> None:
         "ort. süre (s)": grup["sure_s"].mean().round(1)}).reset_index()
     ozet = ozet.sort_values(["yontem", "goruntu"], ascending=[True, False])
     md = ("# Değerlendirme sonuçları\n\n## Özet (ürünlerin ortalaması)\n\n" + ozet.to_markdown(index=False)
-          + "\n\n## Bütün denemeler\n\n" + df.drop(columns="goruntu_").to_markdown(index=False) + "\n")
+          + "\n\n## Bütün denemeler\n\n" + "\n".join(f"- {n}" for n in notlar) + "\n\n" + df.drop(columns="goruntu_").to_markdown(index=False) + "\n")
     (cikti / "05_degerlendirme.md").write_text(md, encoding="utf-8")
     print(ozet.to_markdown(index=False))
 

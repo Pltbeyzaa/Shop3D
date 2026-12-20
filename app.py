@@ -75,17 +75,30 @@ def calistir(kaynaklar, adlar, abo, yontem, ozellik, ba, sirali) -> None:
             bildir(f"{len(kaynaklar)} fotoğraf ön işleniyor")
             goruntuler = [pre.yukle(k, ad=a, maks_kenar=1200 if abo else 1600)
                           for k, a in zip(kaynaklar, adlar)]
+        except (RuntimeError, ValueError, OSError) as hata:
+            durum.update(label="Fotoğraflar okunamadı", state="error")
+            st.error(str(hata))
+            st.session_state.pop("rec", None)
+            return
+        ayrinti = None
+        try:
             if yontem == COLMAP:
                 rec = sfm_colmap.rekonstrukte_et(goruntuler, ilerleme=bildir, sirali=sirali)
             else:
                 rec = sfm_opencv.rekonstrukte_et(goruntuler, ozellik, ba=ba, ilerleme=bildir, sirali=sirali)
-        except (RuntimeError, ValueError, OSError) as hata:
-            durum.update(label="Rekonstrüksiyon başarısız", state="error")
-            st.error(f"{hata}\n\nİpucu: 25-40 fotoğraf çekin, kareler arasında %70 örtüşme bırakın, "
-                     "düz renkli ürünün altına desenli bir zemin koyun.")
-            st.session_state.pop("rec", None)
-            return
-        durum.update(label=f"Tamamlandı ({time.perf_counter() - t0:.0f} s)", state="complete", expanded=False)
+        except Exception as hata:  # cv2.error gibi kütüphane hataları da kullanıcıya ham gösterilmez
+            ayrinti = f"{type(hata).__name__}: {hata}"
+            durum.update(label="Model kurulamadı", state="error", expanded=False)
+        else:
+            durum.update(label=f"Tamamlandı ({time.perf_counter() - t0:.0f} s)", state="complete", expanded=False)
+    if ayrinti is not None:  # katlanır bölüm, st.status'un içine değil altına konur
+        st.error("Bu ürün/ayar kombinasyonunda model kurulamadı, başka bir ayar deneyin.\n\n"
+                 "İpucu: 25-40 fotoğraf çekin, kareler arasında %70 örtüşme bırakın, "
+                 "düz renkli ürünün altına desenli bir zemin koyun.")
+        with st.expander("Teknik ayrıntı"):
+            st.code(ayrinti, language=None, wrap_lines=True)
+        st.session_state.pop("rec", None)
+        return
     st.session_state.rec = rec
     st.session_state.pop("kayitli", None)
 
@@ -112,8 +125,7 @@ def sonuc_goster() -> None:
         st.info(f"Önceden hesaplanmış kayıtlı sonuç: {kayitli['baslik']}. Gerçek dönüş açılarına göre "
                 f"kamera hatası {kayitli['aci_hatasi']:.2f}°.")
     a, b, c = st.columns(3)
-    # Temizlik seyrek COLMAP bulutunda fazla nokta siliyor; kayıtlı model ham hâliyle açılır.
-    temiz = a.toggle("Aykırı noktaları temizle", not kayitli, key=f"temiz_{bool(kayitli)}")
+    temiz = a.toggle("Aykırı noktaları temizle", True, key=f"temiz_{bool(kayitli)}")
     dbscan = b.toggle("Yalnızca en büyük kümeyi tut (DBSCAN)", False, disabled=not temiz)
     kamera = c.toggle("Kameraları göster", True)
     P, renk, sayilar = rec.noktalar, rec.renkler, {}

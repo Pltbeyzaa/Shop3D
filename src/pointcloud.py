@@ -13,9 +13,12 @@ MATEMATİK
     1) İstatistiksel temizlik: Her noktanın k en yakın komşusuna ortalama uzaklığı d_i
        bulunur. Bütün bulutta bu değerin ortalaması mu, standart sapması s ise
        d_i > mu + a*s olan noktalar atılır. (k = 20, a = 2)
-    2) Yarıçap temizliği: r yarıçapında yeterli komşusu olmayan nokta atılır. SfM'in
-       ölçeği keyfi olduğu için r sabit olamaz; ortanca en yakın komşu uzaklığının
-       katı olarak seçilir.
+    2) Yarıçap temizliği: r yarıçapında en az min_komsu (3) komşusu olmayan nokta atılır.
+       SfM'in ölçeği keyfi olduğu için r sabit olamaz; bulutun boyutuna bağlanır:
+       r = 0.04 * köşegen. Köşegen, 1. adımdan sonra kalan noktaların her eksendeki 2. ve
+       98. yüzdelikleri arasındaki kutunun köşegenidir; uçta kalan birkaç nokta onu şişirmez.
+       Ortanca en yakın komşu uzaklığı ölçü olarak kullanılmaz: COLMAP bulutunda üst üste
+       binen noktalar onu çok küçültür ve filtre sağlam noktaları da siler.
     3) DBSCAN (isteğe bağlı): eps yarıçapında en az min_pts komşusu olan noktalar "çekirdek"
        sayılır, birbirine ulaşan çekirdekler aynı kümeye girer. En büyük küme üründür;
        kopuk arka plan parçaları atılır.
@@ -35,7 +38,7 @@ def bulut_olustur(noktalar: np.ndarray, renkler: np.ndarray) -> o3d.geometry.Poi
 
 
 def temizle(noktalar: np.ndarray, renkler: np.ndarray, dbscan: bool = False, k: int = 20,
-            std_orani: float = 2.0, yaricap_kati: float = 6.0, min_komsu: int = 4
+            std_orani: float = 2.0, yaricap_orani: float = 0.04, min_komsu: int = 3
             ) -> tuple[np.ndarray, np.ndarray, dict[str, int]]:
     """Temizlenmiş (noktalar, renkler) ve her adımdan sonra kalan nokta sayıları."""
     sayilar = {"ham": len(noktalar)}
@@ -44,13 +47,14 @@ def temizle(noktalar: np.ndarray, renkler: np.ndarray, dbscan: bool = False, k: 
     pc = bulut_olustur(noktalar, renkler)
     pc, _ = pc.remove_statistical_outlier(nb_neighbors=k, std_ratio=std_orani)
     sayilar["istatistiksel"] = len(pc.points)
-    olcek = max(float(np.median(pc.compute_nearest_neighbor_distance())), 1e-9)
-    aday, _ = pc.remove_radius_outlier(nb_points=min_komsu, radius=yaricap_kati * olcek)
+    alt, ust = np.percentile(np.asarray(pc.points), [2, 98], axis=0)
+    r = max(yaricap_orani * float(np.linalg.norm(ust - alt)), 1e-9)
+    aday, _ = pc.remove_radius_outlier(nb_points=min_komsu, radius=r)
     if len(aday.points):
         pc = aday
     sayilar["yaricap"] = len(pc.points)
     if dbscan:
-        etiket = np.asarray(pc.cluster_dbscan(eps=3 * yaricap_kati * olcek, min_points=8))
+        etiket = np.asarray(pc.cluster_dbscan(eps=3 * r, min_points=8))
         if (etiket >= 0).any():
             en_buyuk = np.bincount(etiket[etiket >= 0]).argmax()
             pc = pc.select_by_index(np.flatnonzero(etiket == en_buyuk))

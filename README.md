@@ -87,11 +87,13 @@ Bütün denemeler (60/60) tamamlandı.
 
 ABO'nun 5 ürünü, üç hat ve dört görüntü sayısı. **"Doğru model"**: kameraların en az %90'ı yerleşmiş *ve* gerçek dönüş açılarına göre hata 5°'den küçük. Her satır tek çalıştırmadır; iki deneme aynı anda, 6'şar iş parçacığıyla çalıştı.
 
+`planter_cc4b362e` / COLMAP / 18 denemesinin geri izdüşüm hatası geçersizdi (derinliği ≤ 0 olan noktalar) ve ortancaya katılmadı. `outputs/05_degerlendirme.md` içindeki `temiz_nokta` sütunu eski temizlik ayarıyla hesaplandı; denemeler yeni ayarla yeniden çalıştırılmadı.
+
 | yontem      |   goruntu | doğru model   |   kamera oranı (%) |   ort. nokta |   ortanca hata (px) |   ortanca açı hatası (°) |   ort. süre (s) |
 |:------------|----------:|:--------------|-------------------:|-------------:|--------------------:|-------------------------:|----------------:|
 | colmap      |        72 | 3/5           |                 61 |         7726 |                0.45 |                     0.09 |           195.2 |
 | colmap      |        36 | 3/5           |                 81 |         7440 |                0.43 |                     0.19 |           213.7 |
-| colmap      |        18 | 1/5           |                 48 |         2072 |                0.54 |                     6.96 |            73.6 |
+| colmap      |        18 | 1/5           |                 48 |         2072 |                0.4  |                     6.96 |            73.6 |
 | colmap      |         9 | 0/5           |                 40 |          361 |                0.74 |                    66.82 |            39.9 |
 | opencv-orb  |        72 | 2/5           |                 75 |        18616 |                0.63 |                     5.77 |           170   |
 | opencv-orb  |        36 | 3/5           |                 84 |        11997 |                0.59 |                     2.27 |           106.6 |
@@ -150,7 +152,7 @@ Doğru kurulan modeller:
 - **Geri izdüşüm hatası yanıltabilir:** 1 pikselin altında hatası olan ama kamera açıları onlarca derece yanlış modeller gördük.
 - **Kararsızlık:** Terrazzo saksı 18 görüntüde güvenilir değil: altı COLMAP çalıştırmasının yalnızca biri doğru çıktı. 36 görüntüde iki bağımsız çalıştırma aynı doğrulukta çıktı.
 - **Dokusuz ve parlak ürünler:** Tamamen beyaz ya da rugan ayakkabılarda nokta bulutunun seyrek çıkması beklenir. Siyah çantada 12 denemenin hiçbiri doğru model vermedi.
-- **Temizlik fazla sert olabilir:** Yarıçap filtresi kayıtlı terrazzo modelinde 8540 noktanın 6117'sini siliyor. Ham bulut arayüzde anahtarla açılabilir.
+- **Temizlik ayarı iki modelde sınandı:** Güncel ayarla kayıtlı terrazzo modelinde 8540 noktanın 8408'i, beton saksıda 4935 noktanın 4770'i kalıyor. Öteki ürünlerde denenmedi; ham bulut arayüzde anahtarla açılabilir.
 - Sonuç seyrek nokta bulutudur; mesh ve gerçek ölçek yoktur.
 
 ## Gerçek kullanım: satıcılar için fotoğraflama kılavuzu

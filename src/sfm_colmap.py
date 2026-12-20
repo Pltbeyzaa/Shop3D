@@ -70,6 +70,15 @@ def _halka_ciftleri(adlar: list[str], pencere: int) -> str:
                      for i in range(n) for d in range(1, pencere + 1) if i + d >= n)
 
 
+def ortalama_hata(rec: pycolmap.Reconstruction) -> float:
+    """Nokta başına geri izdüşüm hatalarının ortalaması (piksel). Bir kamerada derinliği <= 0
+    olan noktaya COLMAP sonsuz yerine çok büyük bir sayı (~1e154) yazar; tek bir tanesi bile
+    ortalamayı anlamsızlaştırdığından bu noktalar dışlanır."""
+    hata = np.array([p.error for p in rec.points3D.values() if p.has_error()])
+    hata = hata[hata < 1e6]
+    return float(hata.mean()) if len(hata) else float("nan")
+
+
 def rekonstrukte_et(goruntuler: list[Goruntu], calisma: str | Path | None = None,
                     ilerleme: Callable[[str], None] = lambda m: None, n_ozellik: int = 4096,
                     is_parcacigi: int = -1, sirali: bool | None = None) -> Rekonstruksiyon:
@@ -188,4 +197,4 @@ def _calistir(goruntuler, kok, ilerleme, n_ozellik, is_parcacigi, sirali) -> Rek
         pozlar[goruntuler[int(Path(im.name).stem)].ad] = (M[:, :3].copy(), M[:, 3].copy())
     f = float(np.mean([c.params[0] for c in rec.cameras.values()]))
     return Rekonstruksiyon(noktalar, renkler, pozlar, len(goruntuler),
-                           float(rec.compute_mean_reprojection_error()), f, "colmap", sureler)
+                           ortalama_hata(rec), f, "colmap", sureler)
