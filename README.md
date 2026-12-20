@@ -83,19 +83,22 @@ Her modülün başındaki açıklama o aşamanın ne yaptığını, nedenini ve 
 <!-- SONUCLAR -->
 ## Değerlendirme sonuçları
 
-> **Kısmi sonuçlar:** Planlanan 60 denemenin 37 tanesi tamamlandı (9 görüntü: 15/15, 18 görüntü: 15/15, 36 görüntü: 7/15, 72 görüntü: 0/15). Deneme sayısı eksik olan satırlar ürünler arasında adil bir karşılaştırma değildir. Kalanlar `python scripts/05_evaluate.py` ile kaldığı yerden sürer.
+Bütün denemeler (60/60) tamamlandı.
 
 ABO'nun 5 ürünü, üç hat ve dört görüntü sayısı. **"Doğru model"**: kameraların en az %90'ı yerleşmiş *ve* gerçek dönüş açılarına göre hata 5°'den küçük. Her satır tek çalıştırmadır; iki deneme aynı anda, 6'şar iş parçacığıyla çalıştı.
 
 | yontem      |   goruntu | doğru model   |   kamera oranı (%) |   ort. nokta |   ortanca hata (px) |   ortanca açı hatası (°) |   ort. süre (s) |
 |:------------|----------:|:--------------|-------------------:|-------------:|--------------------:|-------------------------:|----------------:|
-| colmap      |        36 | 1/2           |                 53 |         4286 |                0.17 |                     3.28 |           100   |
+| colmap      |        72 | 3/5           |                 61 |         7726 |                0.45 |                     0.09 |           195.2 |
+| colmap      |        36 | 3/5           |                 81 |         7440 |                0.43 |                     0.19 |           213.7 |
 | colmap      |        18 | 1/5           |                 48 |         2072 |                0.54 |                     6.96 |            73.6 |
 | colmap      |         9 | 0/5           |                 40 |          361 |                0.74 |                    66.82 |            39.9 |
-| opencv-orb  |        36 | 0/2           |                 61 |         3700 |                0.74 |                    36.58 |            87.2 |
+| opencv-orb  |        72 | 2/5           |                 75 |        18616 |                0.63 |                     5.77 |           170   |
+| opencv-orb  |        36 | 3/5           |                 84 |        11997 |                0.59 |                     2.27 |           106.6 |
 | opencv-orb  |        18 | 2/5           |                 64 |         4021 |                0.6  |                     8.69 |            33.7 |
 | opencv-orb  |         9 | 0/5           |                 31 |          317 |                0.34 |                    26.35 |             6.9 |
-| opencv-sift |        36 | 0/3           |                 59 |         7056 |                0.5  |                     6.43 |           105.7 |
+| opencv-sift |        72 | 4/5           |                 97 |        21062 |                0.35 |                     0.6  |           184.5 |
+| opencv-sift |        36 | 2/5           |                 76 |        11044 |                0.47 |                     1.38 |           111.9 |
 | opencv-sift |        18 | 2/5           |                 79 |         5239 |                0.29 |                    12.19 |            45.9 |
 | opencv-sift |         9 | 0/5           |                 62 |         1782 |                0.34 |                    25.89 |            18   |
 
@@ -103,23 +106,50 @@ Doğru kurulan modeller:
 
 | urun             | yontem      |   goruntu |   kamera |   nokta |   hata_px |   aci_hatasi |   sure_s |
 |:-----------------|:------------|----------:|---------:|--------:|----------:|-------------:|---------:|
+| planter_3ac49adb | opencv-sift |        72 |       72 |   13907 |      0.25 |         0.6  |    154.5 |
+| planter_cc4b362e | colmap      |        72 |       72 |   12562 |      0.3  |         0.03 |    210.9 |
 | planter_cc4b362e | colmap      |        36 |       36 |    8543 |      0.25 |         0.04 |    124.2 |
+| planter_cc4b362e | opencv-orb  |        72 |       72 |   24198 |      0.66 |         4.56 |    219.5 |
+| planter_cc4b362e | opencv-orb  |        36 |       36 |   17460 |      0.53 |         0.82 |    143.5 |
+| planter_cc4b362e | opencv-sift |        72 |       72 |   25595 |      0.24 |         0.48 |    196.7 |
+| planter_fb7790b9 | colmap      |        72 |       72 |   15844 |      0.46 |         0.02 |    269.9 |
+| planter_fb7790b9 | colmap      |        36 |       36 |   10131 |      0.43 |         0.01 |    114.3 |
 | planter_fb7790b9 | colmap      |        18 |       18 |    4951 |      0.4  |         0.04 |     47.1 |
+| planter_fb7790b9 | opencv-orb  |        72 |       72 |   23350 |      0.6  |         0.56 |    165.8 |
+| planter_fb7790b9 | opencv-orb  |        36 |       36 |   18102 |      0.59 |         0.4  |    139.5 |
 | planter_fb7790b9 | opencv-orb  |        18 |       18 |   10255 |      0.47 |         0.09 |     59.1 |
+| planter_fb7790b9 | opencv-sift |        72 |       72 |   31193 |      0.35 |         0.19 |    269.8 |
+| planter_fb7790b9 | opencv-sift |        36 |       36 |   20795 |      0.3  |         0.04 |    155.9 |
 | planter_fb7790b9 | opencv-sift |        18 |       18 |   11680 |      0.25 |         0.07 |     71.5 |
+| vase_c07a3bcf    | colmap      |        72 |       72 |   10115 |      0.47 |         0.14 |    160.7 |
+| vase_c07a3bcf    | colmap      |        36 |       36 |    3311 |      0.45 |         0.19 |     81.3 |
+| vase_c07a3bcf    | opencv-orb  |        36 |       36 |   17020 |      0.47 |         2.27 |     75.7 |
 | vase_c07a3bcf    | opencv-orb  |        18 |       18 |    5248 |      0.32 |         0.71 |     34   |
+| vase_c07a3bcf    | opencv-sift |        72 |       72 |   31803 |      0.4  |         0.78 |    136.6 |
+| vase_c07a3bcf    | opencv-sift |        36 |       36 |   13258 |      0.37 |         1.38 |     86.4 |
 | vase_c07a3bcf    | opencv-sift |        18 |       18 |    3892 |      0.29 |         1.01 |     46.7 |
 
 ![Değerlendirme grafikleri](outputs/05_degerlendirme.png)
 <!-- /SONUCLAR -->
+
+**Ne görüyoruz?**
+
+- **Görüntü sayısı en belirleyici etken.** Üç hattın toplamında doğru model sayısı: 9 görüntüde 0/15, 18'de 5/15, 36'da 8/15, 72'de 9/15.
+- **COLMAP doğru kurduğunda en hassas sonuç onun:** 0,01–0,19° (36 ve 72 görüntü). Kendi SIFT hattımız aynı sayılarda 0,04–1,4° aralığında.
+- **Kendi SIFT hattımız 72 görüntüde 5 ürünün 4'ünü doğru kurdu** (COLMAP 3). Toplamda 8/20, COLMAP 7/20, ORB 7/20. Bu farklar tek çalıştırmadan geliyor ve küçük; "COLMAP'ten iyi" sonucu çıkarılamaz.
+- **SIFT ve ORB:** ORB biraz daha hızlı ama geri izdüşüm hatası daha yüksek (72 görüntüde ortanca 0,63 px, SIFT'te 0,35 px) ve 72 görüntüde yalnızca 2 doğru model verdi.
+- **Ürün etkisi:** Beton saksı 18 görüntü ve üzerinde bütün yöntemlerle doğru kuruldu. Siyah çanta hiçbir denemede kurulamadı. Taş saksı (ince, tekrarlı kumaş dokusu) 12 denemenin yalnızca birinde doğru çıktı.
+
+**Süreleri okurken dikkat:** Taş saksı COLMAP'te 36 görüntüde 673 s sürdü, 72 görüntüde 900 s sınırını aşıp ortalamaya girmedi. COLMAP'in 72 görüntüde 36'dan hızlı görünmesinin nedeni budur. Bir ORB denemesi de (taş saksı, 72) OpenCV hatasıyla durdu ve başarısız sayıldı.
+
 
 ## Sınırlılıklar
 
 - **Tekrarlayan doku:** Terrazzo saksının dokusu yaklaşık 80°'de bir tekrar ediyor; uzak kareler arasında RANSAC'ı bile geçen sahte eşleşmeler oluşuyor. Eşleştirme bu yüzden 45° ile sınırlı. Ayrıntılı analiz `docs/SUNUM_NOTLARI.md` bölüm 13'te.
 - **Az görüntü:** 9 görüntü (40° aralık) hiçbir üründe doğru model vermedi.
 - **Geri izdüşüm hatası yanıltabilir:** 1 pikselin altında hatası olan ama kamera açıları onlarca derece yanlış modeller gördük.
-- **Kararsızlık:** Sonuç çalıştırmadan çalıştırmaya değişebiliyor (terrazzo, 18 görüntü). 36 görüntüde iki bağımsız çalıştırma aynı doğrulukta çıktı.
-- **Dokusuz ve parlak ürünler:** Tamamen beyaz ya da rugan ayakkabılarda nokta bulutunun seyrek çıkması beklenir. Siyah çantada modeller kurulamadı.
+- **Kararsızlık:** Terrazzo saksı 18 görüntüde güvenilir değil: altı COLMAP çalıştırmasının yalnızca biri doğru çıktı. 36 görüntüde iki bağımsız çalıştırma aynı doğrulukta çıktı.
+- **Dokusuz ve parlak ürünler:** Tamamen beyaz ya da rugan ayakkabılarda nokta bulutunun seyrek çıkması beklenir. Siyah çantada 12 denemenin hiçbiri doğru model vermedi.
 - **Temizlik fazla sert olabilir:** Yarıçap filtresi kayıtlı terrazzo modelinde 8540 noktanın 6117'sini siliyor. Ham bulut arayüzde anahtarla açılabilir.
 - Sonuç seyrek nokta bulutudur; mesh ve gerçek ölçek yoktur.
 

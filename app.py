@@ -112,7 +112,8 @@ def sonuc_goster() -> None:
         st.info(f"Önceden hesaplanmış kayıtlı sonuç: {kayitli['baslik']}. Gerçek dönüş açılarına göre "
                 f"kamera hatası {kayitli['aci_hatasi']:.2f}°.")
     a, b, c = st.columns(3)
-    temiz = a.toggle("Aykırı noktaları temizle", True)
+    # Temizlik seyrek COLMAP bulutunda fazla nokta siliyor; kayıtlı model ham hâliyle açılır.
+    temiz = a.toggle("Aykırı noktaları temizle", not kayitli, key=f"temiz_{bool(kayitli)}")
     dbscan = b.toggle("Yalnızca en büyük kümeyi tut (DBSCAN)", False, disabled=not temiz)
     kamera = c.toggle("Kameraları göster", True)
     P, renk, sayilar = rec.noktalar, rec.renkler, {}

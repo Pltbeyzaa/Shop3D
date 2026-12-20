@@ -37,6 +37,7 @@ outputs/*
 # Yerel ayar ve gizli bilgiler
 .env
 .streamlit/secrets.toml
-.claude/settings.local.json
+.claude/
+CLAUDE.md
 .DS_Store
 Thumbs.db
