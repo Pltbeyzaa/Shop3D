@@ -1,0 +1,3 @@
+﻿yöntem,nokta 1,nokta 2,eşleşme,inlier,inlier oranı,çıkarım (s),eşleştirme (s)
+SIFT,4000,4000,981,791,0.806,1.392,0.361
+ORB,4000,4000,556,399,0.718,0.585,0.343

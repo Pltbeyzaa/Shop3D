@@ -1,0 +1,8 @@
+[server]
+address = "localhost"   # yalnızca bu bilgisayardan erişilsin
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#2a78d6"

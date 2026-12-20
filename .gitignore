@@ -1,0 +1,42 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Veri: scripts/00_download_abo.py ve README'deki git clone komutuyla yeniden indirilir
+data/abo/
+data/sample/
+abo-listings.tar
+*.csv.gz
+*.json.gz
+*.part
+
+# COLMAP veritabanları ve geçici çalışma klasörleri
+*.db
+*.db-shm
+*.db-wal
+shop3d_*/
+sparse/
+
+# Çıktılar: yalnızca aşağıda ! ile açılanlar depoya girer
+outputs/*
+!outputs/02_sceaux_sift_eslesme.jpg
+!outputs/02_sceaux_orb_eslesme.jpg
+!outputs/02_sceaux_tablo.csv
+!outputs/03_sceaux_epipolar.jpg
+!outputs/04_SceauxCastle_colmap_11.png
+!outputs/04_SceauxCastle_opencv-sift_11.png
+!outputs/04_planter_cc4b362e_colmap_36.png
+!outputs/05_degerlendirme.csv
+!outputs/05_degerlendirme.md
+!outputs/05_degerlendirme.png
+!outputs/06_arayuz.png
+!outputs/06_kayitli_sonuc.png
+!outputs/kayitli/
+
+# Yerel ayar ve gizli bilgiler
+.env
+.streamlit/secrets.toml
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

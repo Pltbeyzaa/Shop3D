@@ -1,0 +1,210 @@
+# Shop3D – Sunum Notları
+
+Her bölümde önce matematik, sonra sunumda söylenebilecek kısa bir anlatım ve ilgili kod yer alır.
+
+## 0. Bir cümlede proje
+
+> "Bir ürünün farklı açılardan çekilmiş fotoğraflarından, kameraların nerede durduğunu ve ürün yüzeyindeki noktaların 3B konumunu aynı anda hesaplıyoruz."
+
+Hat: fotoğraflar → ön işleme → SIFT/ORB → eşleştirme → E matrisi → kamera pozu → üçgenleme → PnP ile yeni kameralar → bundle adjustment → temizlik → etkileşimli 3B görünüm.
+
+## 1. Kamera modeli (pinhole) – `src/preprocessing.py`
+
+$$ s\begin{bmatrix}u\\v\\1\end{bmatrix} = K\,(R X + t), \qquad K=\begin{bmatrix}f&0&c_x\\0&f&c_y\\0&0&1\end{bmatrix} $$
+
+- **K (iç parametreler):** kameranın kendisi. f piksel cinsinden odak uzaklığı, (cx, cy) görüntü merkezi.
+- **R, t (dış parametreler):** kameranın yönü ve konumu. Kamera merkezi C = −RᵀT.
+- EXIF varsa f = f35/36 · max(w, h). Yoksa f = 1,2 · max(w, h) ile başlanır, bundle adjustment düzeltir.
+
+**Küçük örnek:** 35 mm eşdeğeri ve 1600 px genişlik için f = 35/36 · 1600 ≈ 1556 px. SceauxCastle için veri setinin verdiği gerçek değer 2905,88 · 1600/2832 ≈ 1642 px. Yani EXIF tahmini yaklaşık %5 sapıyor; BA bu yüzden gerekli.
+
+**Söylenecek:** "Fotoğraf derinliği yok eder: bir piksel tek bir nokta değil, bir ışındır. İkinci bir bakış açısı bu ışını keser ve derinliği geri verir."
+
+## 2. SIFT ve ORB – `src/features.py`
+
+| | SIFT | ORB |
+|---|---|---|
+| Nokta bulma | Gauss farkı (DoG) uç değerleri | FAST köşe testi + Harris sıralaması |
+| Betimleyici | 128 boyutlu gradyan histogramı | 256 bitlik ikili karşılaştırma (BRIEF) |
+| Uzaklık | L2 | Hamming (farklı bit sayısı) |
+| Ölçek değişimi | Ölçek uzayıyla güçlü | Görüntü piramidiyle sınırlı |
+| Hız | Yavaş | Hızlı |
+
+DoG: $D(x,y,\sigma) = (G(k\sigma) - G(\sigma)) * I$. Uç değerler hem konumda hem ölçekte aranır.
+
+**Söylenecek:** "SIFT 'bu noktanın çevresinde kenarlar hangi yönlerde?' diye sorar. ORB ise 256 kez 'şu piksel bu pikselden parlak mı?' diye sorar."
+
+## 3. Oran testi ve karşılıklı kontrol
+
+Eşleşme yalnızca $d_1 < 0{,}8\,d_2$ ise kabul edilir (d1: en yakın, d2: ikinci en yakın uzaklık).
+
+- Örnek: d1 = 0,30 ve d2 = 0,90 → oran 0,33 → **kabul**. d1 = 0,50 ve d2 = 0,52 → oran 0,96 → **ret**; iki aday ayırt edilemiyor.
+- **Ürünlerde önemi:** Tekrarlı desende d1 ≈ d2 olur. Bu yüzden belirgin baklava desenli saksıları seçmedik. Yine de bu yetmedi: seçtiğimiz saksıların dokusu da çevresel olarak tekrar ediyor (bölüm 13.1).
+
+## 4. RANSAC
+
+1. En küçük örneği rastgele seç (E için 5 nokta). 2. Modeli kur. 3. Modele uyanları say. 4. En iyisini tut.
+
+$$ N = \frac{\log(1-p)}{\log(1-w^s)} $$
+
+w = 0,5 (inlier oranı), s = 5, p = 0,999 → N ≈ 218. Aynı w ile 8 nokta algoritması N ≈ 1765 ister. 5 nokta algoritmasının avantajı budur.
+
+**Söylenecek:** "En küçük kareler tek bir büyük hatayla bozulur. RANSAC ise çoğunluğun üzerinde anlaştığı modeli bulur."
+
+## 5. Epipolar geometri: F ve E – `src/geometry.py`
+
+$$ x_2^T F x_1 = 0, \qquad \hat{x}_2^T E \hat{x}_1 = 0, \qquad E = K^T F K, \qquad E = [t]_\times R $$
+
+- **Nereden geliyor?** C1, C2 ve X bir düzlem oluşturur. $\hat x_2$, $t$ ve $R\hat x_1$ aynı düzlemde olduğundan karma çarpımları sıfırdır: $\hat{x}_2 \cdot (t \times R\hat{x}_1) = 0$.
+- $l_2 = F x_1$ epipolar doğrudur: eşleşme bu doğrunun üzerinde olmak zorundadır.
+- F'nin 7, E'nin 5 serbestlik derecesi vardır (3 dönme + 2 öteleme yönü). E'nin iki tekil değeri eşit, üçüncüsü sıfırdır.
+
+**Gösterilecek:** `outputs/03_sceaux_epipolar.jpg` – her renkli nokta sağda kendi rengindeki doğrunun üzerindedir.
+
+## 6. E'den dört poz ve cheirality testi
+
+$E = U\,\mathrm{diag}(1,1,0)\,V^T$ ayrışımından:
+
+$$ R \in \{UWV^T,\; UW^TV^T\}, \qquad t \in \{+u_3,\; -u_3\} $$
+
+Dört aday aynı epipolar kısıtı sağlar. Yalnızca birinde noktalar iki kameranın da **önündedir**. SceauxCastle çiftinde oylar `[0, 867, 0, 0]` çıktı: sonuç tartışmasız. Kendi kodumuzun bulduğu R ve t, `cv2.recoverPose` ile aynı (fark ~10⁻¹⁶).
+
+**Ölçek belirsizliği:** t'nin yalnızca yönü bulunur. Küçük ve yakın bir ürünle büyük ve uzak bir ürün aynı fotoğrafı verir.
+
+## 7. DLT üçgenleme
+
+$x \times (PX) = 0$ her görüntü için iki doğrusal denklem verir:
+
+$$ u\,P_3^T X - P_1^T X = 0, \qquad v\,P_3^T X - P_2^T X = 0 $$
+
+A X = 0 sisteminin çözümü, AᵀA'nın en küçük özdeğerinin özvektörüdür. **Üçgenleme açısı** küçükse ışınlar neredeyse paraleldir ve derinlik hatası büyür; 2 derecenin altını atıyoruz.
+
+## 8. PnP ile yeni kamera ekleme – `src/sfm_opencv.py`
+
+$$ \min_{R,t} \sum_j \| x_j - \pi(K(RX_j + t)) \|^2 $$
+
+Bilinen 3B noktaların yeni fotoğraftaki yerlerinden o kameranın pozu bulunur (RANSAC içinde). Sonra yeni kamera yeni noktaları üçgenler, yeni noktalar da sonraki kamerayı yerleştirir. **Artımlı SfM bu döngüdür.**
+
+## 9. Bundle adjustment
+
+$$ \min_{f,\{R_i,t_i\},\{X_j\}} \sum_{i,j} \rho\!\left( \| x_{ij} - \pi(f, R_i, t_i, X_j) \|^2 \right) $$
+
+- Bütün kameralar, bütün noktalar ve f **birlikte** iyileştirilir. ρ (soft-L1) aykırı gözlemlerin etkisini sınırlar.
+- Her gözlem yalnızca 1 kameraya ve 1 noktaya bağlıdır → Jacobian neredeyse tamamen sıfırdır → seyrek çözüm.
+- İlk kamera sabit tutulur (gauge); yoksa sahnenin tamamı kayabilir.
+
+**Söylenecek:** "Her kamera bir öncekine göre eklendiği için küçük hatalar birikir. Bundle adjustment bu hatayı bütün turda birden dağıtır."
+
+## 10. COLMAP arka planda ne yapıyor? – `src/sfm_colmap.py`
+
+Aynı adımları daha sağlam yapar: SIFT → eşleştirme → E/F/homografi ile doğrulama → başlangıç çifti → PnP → üçgenleme → her adımda yerel, büyüdükçe global BA → iz tamamlama ve yeniden üçgenleme. Ek olarak mercek bozulmasını (k) kestirir ve BA'yı Ceres ile Schur tümleyeni kullanarak çözer. Biz yalnızca **seyrek** kısmını kullanıyoruz; yoğun MVS CUDA ister.
+
+## 11. Döner tabla neden işe yarıyor?
+
+Kamera sabit, ürün θ kadar dönsün:
+
+$$ x \sim K\,(R_c R_z(\theta) X + t_c) $$
+
+Bu ifade, **ürün sabitken** kameranın $R = R_c R_z(\theta)$, $t = t_c$ pozunda olmasıyla birebir aynıdır. SfM yalnızca göreli hareketi görür. Arka planda özellik noktası olmadığı için "dünya dönmüyor" diyen bir kanıt da yoktur ve çözüm, ürünün etrafında çember çizen kameralar olur.
+
+**Uyarı:** Arka plan dokulu olsaydı RANSAC, sabit arka planı çoğunluk sayıp "kamera hiç hareket etmedi" diyebilirdi. Beyaz zemin maskesini bu yüzden kullanıyoruz.
+
+**Bonus:** Kare başına dönme tam 5° olduğundan gerçek kamera açılarını biliyoruz. Geri izdüşüm hatası yalnızca iç tutarlılığı ölçer; açı hatası ise **doğruluğu** ölçer.
+
+**Sıralı eşleştirme:** Kareler sırayla çekildiği için yalnızca en çok 45° uzaktaki komşular ve halkayı kapatan çiftler (35↔0) eşleştirilir. 36 karede ±4 komşu, yani 630 çift yerine 144 çift. Nedeni bölüm 13.1'de.
+
+## 12. Nokta bulutu temizliği – `src/pointcloud.py`
+
+- İstatistiksel: komşularına ortalama uzaklığı $\mu + 2\sigma$'dan büyük olanlar atılır.
+- Yarıçap: belirli yarıçapta yeterli komşusu olmayanlar atılır. Yarıçap sahneye göre ölçeklenir, çünkü SfM'in birimi keyfidir.
+- DBSCAN: en büyük yoğun küme ürün kabul edilir.
+
+## 13. Sınırlılıklar ve gözlemler (projenin en önemli bulgusu)
+
+### 13.1 Tekrarlayan doku SfM'i kandırıyor
+
+**Gözlem.** 9 görüntülü ilk denemede bütün kameralar yerleşti, geri izdüşüm hatası ~0,75 px çıktı, ama gerçek kamera açılarına göre hata **~74°** idi. Nedenini bulmak için terrazzo saksıda birbirinden *bilinen* açıyla uzak kareleri eşleştirdik:
+
+| Gerçek dönme | Doğrulanmış eşleşme (inlier) | Tahmin edilen dönme |
+|---:|---:|---:|
+| 10° | 1639 | 7° |
+| 20° | 1177 | 12° |
+| 40° | 672 | 39° |
+| 60° | 558 | −17° (yanlış) |
+| **80°** | **779** | **−4° (yanlış)** |
+| 160° | 470 | −9° (yanlış) |
+
+(Tek bir başlangıç karesinin ölçümü; beton saksıda da aynı davranış görüldü.)
+
+**Yorum.** 160° uzaktaki iki kare saksının neredeyse zıt yüzlerini görür; yüzlerce gerçek ortak nokta olması beklenmez. Eşleşme sayısı açı büyüdükçe düşmesi gerekirken **80°'de yeniden artıyor** ve tahmin edilen dönme sıfıra yakın çıkıyor. En uygun açıklama, dokunun saksı çevresinde yaklaşık **80°'lik periyotla tekrar etmesi**: saksı 80° döndüğünde neredeyse aynı görüntü oluşuyor ve algoritma "hiç dönmedi" diyor.
+
+**Filtreler neden yakalamadı?**
+- *Oran testi* yalnızca aynı görüntüdeki ikizleri eler. Desenin öbür kopyası arka yüzde olduğu için görüntüde yoktur.
+- *RANSAC* en büyük **tutarlı** grubu arar. Kayan desen kendi içinde kusursuz tutarlıdır, yalnızca yanlış bir gerçekliğe uyar.
+
+**Çözüm: açı sınırlı pencere.** Döner tabla sırasını bildiğimiz için her kare yalnızca **en çok 45°** uzaktaki karelerle eşleştirilir (`features.tur_penceresi`). Sınırı ölçümden seçtik: tahmin 40°'ye kadar doğru, 60°'de bozuk. Sabit ±5 karelik pencere yetmez: 36 görüntüde 50° iken 9 görüntüde 200° eder. Terrazzo saksı, 18 görüntü, COLMAP: açı hatası **72,9° (60° sınırı) → 0,15° (45° sınırı)**.
+
+**Söylenecek:** "Daha çok eşleşme her zaman daha iyi değildir. Tüm çiftleri eşleştirmek hem yavaştı hem de yanlış kanıt ekliyordu."
+
+### 13.2 Geri izdüşüm hatası doğruluğun kanıtı değildir
+
+Çarpık modellerde de hata 1 pikselin altında kalabildi (ör. 0,27 px ile 32,8° açı hatası). Bu ölçüt yalnızca modelin **kendi içindeki** tutarlılığını gösterir. ABO'da kare başına dönme 5° olduğu için bağımsız bir doğruluk ölçütü kurabildik. Gerçek kullanıcı fotoğrafında böyle bir ölçüt yoktur; arayüzdeki düşük piksel hatası tek başına güvence değildir.
+
+### 13.3 9 görüntü yetmiyor
+
+9 görüntüde kareler 40° aralıklıdır. Her kare yalnızca bir komşusuyla güvenle eşleşebilir; art arda üç karede ortak görünen nokta azdır, oysa yeni kamerayı PnP ile eklemek için önceki kameralardan gelen 3B noktalar gerekir. SIFT de 30°'nin üzerindeki bakış açısı değişiminde hızla zayıflar. Sayılar bölüm 14'te.
+
+### 13.4 Odak uzaklığı belirsizliği
+
+ABO kareleri uzun odaklıdır (f ≈ 4,8 · uzun kenar). Varsayılan f = 1,2 · max(w, h) ile COLMAP 36 kameranın yalnızca 11'ini yerleştirdi; kendi hattımız 35 kamera yerleştirip 33,5° hata yaptı. Nesneye bakarak dönen kamerada **iki görüntü f'yi belirleyemez**: f uzun kenarın 1,2 ile 9 katı arasında değişirken inlier oranı hep ~0,966 kaldı, yalnızca tahmin edilen dönme açısı büyüdü. Çözüm: tam turda ardışık dönmelerin toplamı 360° olmalıdır; başlangıç f'si bundan kestirilir, son bundle adjustment'ta serbest bırakılır.
+
+*Dürüstlük notu:* Bu koşul "tam tur atıldı" bilgisini kullanır, kare başına açıları kullanmaz. Yine de ortalama adımı dolaylı olarak sabitlediği için açı hatası ölçütü tamamen bağımsız değildir.
+
+### 13.5 Kendi hattımız COLMAP kadar kararlı değil
+
+Terrazzo saksıda 18 görüntüde 15–18° açı hatası kaldı. Adım adım dönmelere bakınca çoğu adım doğru (20°), hata iki üç kamerada toplanıyor: örneğin 112°, −2°, 10°, −41°. Yani PnP bazı kameraları yanlış yere koyuyor ve sonraki adımlar bunu düzeltemiyor. COLMAP'teki iz tamamlama, yeniden üçgenleme ve tekrarlı BA bizde yok ya da daha basit. Düzeltilmedi, olduğu gibi raporlandı.
+
+### 13.6 Sonuçlar çalıştırmadan çalıştırmaya değişebiliyor
+
+Terrazzo saksı, 18 görüntü, COLMAP: bir çalıştırmada 5052 nokta ve 0,22 px, arayüz testinde 3236 nokta, 0,93 px ve gözle görülür biçimde bozuk bir model çıktı. Değerlendirmede aynı ayar bu kez 39,9° açı hatası verdi. 36 görüntüde ise iki bağımsız çalıştırma neredeyse aynı çıktı (8540 ve 8543 nokta; 0,044° ve 0,043°). Olası nedenler RANSAC'ın rastgeleliği ve çok iş parçacıklı çalışmadır; sınanmadı. Bu yüzden tablodaki her satır **tek bir çalıştırmanın** sonucudur; küçük farklara anlam yüklenmemelidir.
+
+### 13.7 Diğer sınırlılıklar
+
+- **Ayakkabıda test edilmedi.** ABO'nun 360° alt kümesinde ayakkabı yok.
+- **Dokusuz ürünler:** Tamamen beyaz ya da rugan ürünlerde az özellik bulunur; nokta bulutu seyrek kalır ya da hiç oluşmaz. Siyah laptop çantası bunun örneğidir. Beyaz vazo beklediğimizden iyi çıktı: 18 görüntüde kendi hattımız 18/18 kamerayı ~1° hatayla yerleştirdi, COLMAP ise 4 kamerada kaldı. Yüzeyindeki kabartma yeterli doku sağlıyor olabilir.
+- **Silindirik ürünler:** Saksı ve vazonun biçimi dönmeye karşı neredeyse değişmez, dönme bilgisi yalnızca dokudan gelir. Ayakkabı biçimi bu açıdan daha elverişlidir, ama bunu sınamadık.
+- **Temizlik filtresi:** Yarıçap filtresi COLMAP'in terrazzo bulutunda 8540 noktanın 6117'sini, bu arada ahşap ayakları da siliyor.
+- **Seyrek bulut:** Sonuç yüzey (mesh) değil, nokta bulutudur. Ölçek gerçek santimetre değildir.
+
+<!-- SONUCLAR -->
+## 14. Değerlendirme sonuçları
+
+> **Kısmi sonuçlar:** Planlanan 60 denemenin 37 tanesi tamamlandı (9 görüntü: 15/15, 18 görüntü: 15/15, 36 görüntü: 7/15, 72 görüntü: 0/15). Deneme sayısı eksik olan satırlar ürünler arasında adil bir karşılaştırma değildir. Kalanlar `python scripts/05_evaluate.py` ile kaldığı yerden sürer.
+
+ABO'nun 5 ürünü, üç hat ve dört görüntü sayısı. **"Doğru model"**: kameraların en az %90'ı yerleşmiş *ve* gerçek dönüş açılarına göre hata 5°'den küçük. Her satır tek çalıştırmadır; iki deneme aynı anda, 6'şar iş parçacığıyla çalıştı.
+
+| yontem      |   goruntu | doğru model   |   kamera oranı (%) |   ort. nokta |   ortanca hata (px) |   ortanca açı hatası (°) |   ort. süre (s) |
+|:------------|----------:|:--------------|-------------------:|-------------:|--------------------:|-------------------------:|----------------:|
+| colmap      |        36 | 1/2           |                 53 |         4286 |                0.17 |                     3.28 |           100   |
+| colmap      |        18 | 1/5           |                 48 |         2072 |                0.54 |                     6.96 |            73.6 |
+| colmap      |         9 | 0/5           |                 40 |          361 |                0.74 |                    66.82 |            39.9 |
+| opencv-orb  |        36 | 0/2           |                 61 |         3700 |                0.74 |                    36.58 |            87.2 |
+| opencv-orb  |        18 | 2/5           |                 64 |         4021 |                0.6  |                     8.69 |            33.7 |
+| opencv-orb  |         9 | 0/5           |                 31 |          317 |                0.34 |                    26.35 |             6.9 |
+| opencv-sift |        36 | 0/3           |                 59 |         7056 |                0.5  |                     6.43 |           105.7 |
+| opencv-sift |        18 | 2/5           |                 79 |         5239 |                0.29 |                    12.19 |            45.9 |
+| opencv-sift |         9 | 0/5           |                 62 |         1782 |                0.34 |                    25.89 |            18   |
+
+Doğru kurulan modeller:
+
+| urun             | yontem      |   goruntu |   kamera |   nokta |   hata_px |   aci_hatasi |   sure_s |
+|:-----------------|:------------|----------:|---------:|--------:|----------:|-------------:|---------:|
+| planter_cc4b362e | colmap      |        36 |       36 |    8543 |      0.25 |         0.04 |    124.2 |
+| planter_fb7790b9 | colmap      |        18 |       18 |    4951 |      0.4  |         0.04 |     47.1 |
+| planter_fb7790b9 | opencv-orb  |        18 |       18 |   10255 |      0.47 |         0.09 |     59.1 |
+| planter_fb7790b9 | opencv-sift |        18 |       18 |   11680 |      0.25 |         0.07 |     71.5 |
+| vase_c07a3bcf    | opencv-orb  |        18 |       18 |    5248 |      0.32 |         0.71 |     34   |
+| vase_c07a3bcf    | opencv-sift |        18 |       18 |    3892 |      0.29 |         1.01 |     46.7 |
+
+![Değerlendirme grafikleri](../outputs/05_degerlendirme.png)
+<!-- /SONUCLAR -->
