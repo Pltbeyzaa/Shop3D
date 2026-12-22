@@ -245,6 +245,9 @@ def main() -> None:
     if tur == "Kayıtlı sonuç":
         kayitli_goster()
         return
+    if tur == "Kendi fotoğraflarım":
+        st.info("En iyi sonuç için ürünü sade, tek renkli bir zeminde, etrafında tam tur atarak "
+                "25–40 fotoğrafla çekin.", icon=":material/photo_camera:")
     kaynaklar, adlar, abo, kimlik = kaynak_sec(tur)
     yontem = st.sidebar.radio("Yöntem", [COLMAP, OPENCV])
     ozellik, ba = "sift", True

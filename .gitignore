@@ -33,6 +33,7 @@ outputs/*
 !outputs/06_arayuz.png
 !outputs/06_kayitli_sonuc.png
 !outputs/07_*.png
+!outputs/08_*.png
 !outputs/kayitli/
 
 # Yerel ayar ve gizli bilgiler

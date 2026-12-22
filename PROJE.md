@@ -168,3 +168,22 @@ Bu projeyi birlikte, sıfırdan ve aşama aşama geliştirmek istiyorum. Ben yaz
 Ardından **Aşama 1'den başlayarak** benimle birlikte projeyi geliştirmeye başla.
 
 Unutma: Amacımız yalnızca bir demo ortaya çıkarmak değil; çalışma mantığını anlayabildiğim, test edebildiğim, akademik olarak açıklayabildiğim ve sunabileceğim gerçek bir yazılım projesi geliştirmek.
+
+## 11. Kapsam Güncellemesi
+
+Bu bölüm sonradan eklenmiştir; yukarıdaki özgün metin değiştirilmemiştir.
+
+**Hedef nokta bulutundan dokulu modele genişletildi.** İlk hedef (bölüm 8), fotoğraflardan seyrek bir 3B nokta bulutu elde etmekti ve bu hedefe ulaşıldı. Ancak seyrek bulut bir alıcıya ürünü göstermek için yetersizdir: yalnızca ayırt edici noktaları içerir, yüzey ve renk boşluklarla doludur. Bu nedenle hedef, döndürülebilir, gerçek renkli ve yüzeyli bir **dokulu 3B model (GLB)** olarak genişletildi. Nokta bulutu ve kameralar arayüzde "Teknik görünüm" sekmesinde kaldı.
+
+**OpenMVS eklendi.** Kamera konumları hâlâ COLMAP ile (SfM) bulunur. Bunun üstüne klasik MVS hattı eklendi: yoğun nokta bulutu (PatchMatch), yüzey (Delaunay + graph cut) ve doku kaplama. COLMAP'in kendi yoğun MVS'i CUDA'lı bir NVIDIA ekran kartı ister; geliştirme bilgisayarında böyle bir kart yoktur. OpenMVS'in hazır Windows sürümü ise CPU'da çalışır ve dokulu GLB üretebilir. Ürün başına MVS süresi 2,5–6 dakikadır.
+
+**SAM 2 kullanılmadı.** Teknolojiler tablosunda isteğe bağlıydı. Kullanılan ABO görüntüleri beyaz zeminlidir; ürün maskesi beyaz zeminin kenardan doldurulmasıyla (ya da varsa alfa kanalıyla) güvenilir biçimde çıkarılabildi. SAM 2 ek bir derin öğrenme modeli, kurulum ve hesaplama yükü getirecekti. Karmaşık zeminli kendi fotoğraflarımızda gerekli olacağından "Gelecek çalışmalar" arasında bırakıldı.
+
+**DUSt3R kullanılmadı.** Bu da isteğe bağlıydı. Projenin amacı SfM'in adımlarını (özellik, eşleştirme, epipolar geometri, üçgenleme, bundle adjustment) açıklayabilmek olduğundan klasik hat seçildi. DUSt3R pratikte GPU ister ve zaman çizelgesine sığmazdı. Dokusuz ürünlerde (ör. siyah çanta) klasik hattın başarısız olduğu görüldüğü için gelecekte denenmeye değer.
+
+**Ayakkabı yerine ABO ürünleriyle test edildi.** Hedef kategori ayakkabıydı ve kendi fotoğraflarımızın çekilmesi planlanmıştı (bölüm 4). Bunun yerine Amazon Berkeley Objects (ABO) veri seti kullanıldı:
+
+- ABO gerçek Amazon ürünlerinden oluşur, yani doğrudan e-ticaret senaryosudur. Ürün başına 5° aralıklı 72 kare vardır; bilinen dönüş açıları kameraların **doğruluğunu** ölçmeyi sağladı (geri izdüşüm hatası tek başına yanıltıcı çıktı).
+- ABO'nun 360° görüntülü 8209 ürünü arasında ayakkabı yoktur. Bu yüzden benzer özellikte (küçük, sabit geometrili) ürünler seçildi: üç dokulu saksı, bir laptop çantası ve beyaz bir vazo.
+- MVImgNet erişim formu gerektirdiği ve çok büyük olduğu, ETH3D ise ürün değil sahne içerdiği için kullanılmadı.
+- Kendi fotoğraflarımızla (zeminli, maskesiz) deneme yapılmadı. Sistem **ayakkabı üzerinde test edilmedi**; bu bir sınırlılık olarak raporlanmıştır.
