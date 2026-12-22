@@ -22,7 +22,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from . import kayit, pointcloud, visualize
+from . import kayit, pointcloud, urun_adlari, visualize
 from .geometry import Rekonstruksiyon
 
 KOK = Path(__file__).resolve().parent.parent
@@ -35,7 +35,7 @@ ADIMLAR = ["Kameralar", "Yoğun bulut", "Yüzey", "Doku"]
 @dataclass
 class Model:
     kimlik: str                     # dosya kökü, ör. planter_cc4b362e_36
-    ad: str
+    ad: str                         # kısa Türkçe ad (src/urun_adlari.py)
     kategori: str                   # ABO product_type ya da ORNEK
     glb: Path
     olcum: dict                     # <kimlik>_mvs.json (MVS süreleri ve boyutları)
@@ -43,6 +43,7 @@ class Model:
     npz: Path | None = None
     kucuk: Path | None = None
     fotolar: list[Path] = field(default_factory=list)
+    orijinal_ad: str = ""               # ABO'daki özgün ad
 
     @property
     def kategori_ad(self) -> str:
@@ -61,6 +62,7 @@ def _model(glb: Path, ornek: bool = False) -> Model | None:
         bilgi = kayit.yukle(npz)[1]
     ad = olcum.get("ad") or bilgi.get("baslik", kimlik).rsplit(" (", 1)[0]
     ad = " ".join(ad.replace("*", " ").split())  # ABO adlarındaki ** işaretleri
+    orijinal_ad, ad = ad, urun_adlari.kisa_ad(kimlik, ad)
     kategori = "ORNEK" if ornek else bilgi.get("kategori") or kimlik.split("_")[0].upper()
     kucuk = next((p for p in (GALERI / f"{kimlik}.png", glb.with_suffix(".png")) if p.exists()), None)
     fotolar = sorted((GALERI / f"{kimlik}_fotolar").glob("*.jpg")) or sorted(glb.parent.glob(f"{kimlik}_fotolar/*.jpg"))
@@ -69,7 +71,7 @@ def _model(glb: Path, ornek: bool = False) -> Model | None:
         klasor = next((KOK / "data/abo").glob(f"*_{spin}"), None)
         fotolar = [klasor / f"{a:02d}.jpg" for a in (0, 18, 36, 54)] if klasor else []
         fotolar = [f for f in fotolar if f.exists()]
-    return Model(kimlik, ad, kategori, glb, olcum, bilgi, npz if npz.exists() else None, kucuk, fotolar)
+    return Model(kimlik, ad, kategori, glb, olcum, bilgi, npz if npz.exists() else None, kucuk, fotolar, orijinal_ad)
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -97,6 +99,25 @@ def glb_oku(yol: str, _degisim: float) -> bytes:
 @st.cache_data(max_entries=4, show_spinner=False)
 def goruntuleyici_html(veri: bytes, yukseklik: int) -> str:
     return visualize.model_html(veri, yukseklik, arka="#ffffff")
+
+
+def galeri_aciklamasi(liste: list[Model]) -> str:
+    """Galerinin açıklama satırı, o an var olan modellere göre (ör. ayakkabı yoksa onlardan söz etmez)."""
+    if not liste:
+        return "Henüz model yok."
+    sayim: dict[str, int] = {}
+    for m in liste:
+        sayim[m.kategori_ad] = sayim.get(m.kategori_ad, 0) + 1
+    kategoriler = " · ".join(f"{k} {v}" for k, v in sorted(sayim.items(), key=lambda x: (-x[1], x[0])))
+    sentetik = sum(bool(m.bilgi.get("sentetik")) for m in liste)
+    if sentetik == 0:
+        kaynak = "Hepsi ABO ürün fotoğraflarından hesaplandı"
+    elif sentetik == len(liste):
+        kaynak = "Hepsi taranmış modellerden render edilen sentetik görüntülerden hesaplandı"
+    else:
+        kaynak = ("Ürünler ABO fotoğraflarından, ayakkabılar taranmış modellerden render edilen sentetik "
+                  "görüntülerden hesaplandı")
+    return f"{len(liste)} dokulu model ({kategoriler}). {kaynak}; her birinin kamera doğruluğu ölçüldü."
 
 
 # ---------------------------------------------------------------- görünüm

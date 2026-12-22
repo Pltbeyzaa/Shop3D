@@ -11,8 +11,7 @@ for m in modeller:
 ust_sol, ust_sag = st.columns([3, 1], vertical_alignment="bottom")
 with ust_sol:
     st.markdown("### Galeri")
-    st.caption(f"{len(modeller)} dokulu model. Her biri ABO ürün fotoğraflarından hesaplandı ve "
-               "kamera doğruluğu ölçüldü.")
+    st.caption(arayuz.galeri_aciklamasi(modeller))
 with ust_sag, st.container(horizontal_alignment="right"):
     st.page_link("app_pages/yeni.py", label="Yeni model oluştur", icon=":material/add_a_photo:")
 

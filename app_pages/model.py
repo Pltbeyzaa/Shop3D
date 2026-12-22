@@ -15,6 +15,8 @@ if model is None:
 
 st.badge(model.kategori_ad, color="violet")
 st.markdown(f"## {model.ad}")
+if model.orijinal_ad and model.orijinal_ad != model.ad:
+    st.caption(f"Orijinal ad: {model.orijinal_ad}")
 b = model.bilgi
 if b:
     st.caption(f"{b.get('n_goruntu', '?')} fotoğraftan hesaplandı · kameralar COLMAP, yüzey ve doku OpenMVS")
