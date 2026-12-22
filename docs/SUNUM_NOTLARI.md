@@ -4,9 +4,9 @@ Her bölümde önce matematik, sonra sunumda söylenebilecek kısa bir anlatım 
 
 ## 0. Bir cümlede proje
 
-> "Bir ürünün farklı açılardan çekilmiş fotoğraflarından, kameraların nerede durduğunu ve ürün yüzeyindeki noktaların 3B konumunu aynı anda hesaplıyoruz."
+> "Bir ürünün farklı açılardan çekilmiş fotoğraflarından önce kameraların nerede durduğunu buluyor, sonra ürünün döndürülebilir, gerçek renkli 3B modelini oluşturuyoruz."
 
-Hat: fotoğraflar → ön işleme → SIFT/ORB → eşleştirme → E matrisi → kamera pozu → üçgenleme → PnP ile yeni kameralar → bundle adjustment → temizlik → etkileşimli 3B görünüm.
+Hat: fotoğraflar → ön işleme → SIFT/ORB → eşleştirme → E matrisi → kamera pozu → üçgenleme → PnP ile yeni kameralar → bundle adjustment → temizlik (teknik görünüm) → **yoğun nokta bulutu → yüzey → doku** (bölüm 15–18) → döndürülebilir model.
 
 ## 1. Kamera modeli (pinhole) – `src/preprocessing.py`
 
@@ -97,7 +97,7 @@ $$ \min_{f,\{R_i,t_i\},\{X_j\}} \sum_{i,j} \rho\!\left( \| x_{ij} - \pi(f, R_i, 
 
 ## 10. COLMAP arka planda ne yapıyor? – `src/sfm_colmap.py`
 
-Aynı adımları daha sağlam yapar: SIFT → eşleştirme → E/F/homografi ile doğrulama → başlangıç çifti → PnP → üçgenleme → her adımda yerel, büyüdükçe global BA → iz tamamlama ve yeniden üçgenleme. Ek olarak mercek bozulmasını (k) kestirir ve BA'yı Ceres ile Schur tümleyeni kullanarak çözer. Biz yalnızca **seyrek** kısmını kullanıyoruz; yoğun MVS CUDA ister.
+Aynı adımları daha sağlam yapar: SIFT → eşleştirme → E/F/homografi ile doğrulama → başlangıç çifti → PnP → üçgenleme → her adımda yerel, büyüdükçe global BA → iz tamamlama ve yeniden üçgenleme. Ek olarak mercek bozulmasını (k) kestirir ve BA'yı Ceres ile Schur tümleyeni kullanarak çözer. Biz COLMAP'in yalnızca **seyrek** kısmını kullanıyoruz; onun yoğun MVS'i CUDA ister. Yoğun adımı CPU'da çalışan OpenMVS yapıyor (bölüm 15).
 
 ## 11. Döner tabla neden işe yarıyor?
 
@@ -194,7 +194,7 @@ Bu, SfM'in RANSAC ve çok iş parçacıklı çalışmaya bağlı deterministik o
 - **Silindirik ürünler:** Saksı ve vazonun biçimi dönmeye karşı neredeyse değişmez, dönme bilgisi yalnızca dokudan gelir. Ayakkabı biçimi bu açıdan daha elverişlidir, ama bunu sınamadık.
 - **Temizlik filtresi:** İlk sürümde yarıçap, ortanca en yakın komşu uzaklığına bağlıydı. COLMAP bulutunda üst üste binen noktalar bu ortancayı çok küçülttüğü için terrazzo bulutunda 8540 noktadan 2423'ü kalıyordu. Yarıçap köşegene bağlanınca 8408 nokta kalıyor (beton saksı: 4935 → 4770) ve "Kayıtlı sonuç" ekranı temizlik açık başlıyor. Ayar yalnızca bu iki modelde denendi.
 - **ORB ve hareketsiz eşleşmeler:** Taş saksı / ORB / 72 denemesi `cv2.findEssentialMat` içinde çöküyordu. Hatayı veren görüntü çiftinde 1058 eşleşmenin 408'i iki karede de aynı pikseldeydi. RANSAC'ın seçtiği 5 noktanın hepsi böyleyse E belirsiz kalır ve OpenCV'nin polinom çözücüsü istisna fırlatır. Artık noktalar karıştırılıp yeniden deneniyor, 10 denemede olmazsa çift eleniyor. Deneme tamamlanıyor ama model yanlış: 72/72 kamera, 16014 nokta, 34,8° açı hatası.
-- **Seyrek bulut:** Sonuç yüzey (mesh) değil, nokta bulutudur. Ölçek gerçek santimetre değildir.
+- **Seyrek bulut:** SfM'in sonucu yüzey değil, nokta bulutudur; yüzeyi MVS adımı üretir (sınırlılıkları bölüm 18'de). Ölçek gerçek santimetre değildir.
 
 <!-- SONUCLAR -->
 ## 14. Değerlendirme sonuçları
@@ -260,3 +260,82 @@ Doğru kurulan modeller:
 
 **Süreleri okurken dikkat:** Taş saksı COLMAP'te 36 görüntüde 673 s sürdü, 72 görüntüde 900 s sınırını aşıp ortalamaya girmedi. COLMAP'in 72 görüntüde 36'dan hızlı görünmesinin nedeni budur. Bir ORB denemesi de (taş saksı, 72) OpenCV hatasıyla durdu ve başarısız sayıldı. Hata sonradan giderildi: deneme artık tamamlanıyor ama model yine yanlış (72/72 kamera, 34,8°). Doğru model sayısı değişmediği için tablo eski hâliyle bırakıldı.
 
+
+## 15. Yoğun nokta bulutu: MVS ve PatchMatch – `src/mvs_openmvs.py`
+
+SfM yalnızca ayırt edici köşeleri üçgenler. Kameralar artık bilindiğine göre **her pikselin** derinliğini arayabiliriz.
+
+Referans görüntüdeki piksele bir düzlem (derinlik $d$, normal $n$) atanır. Bu düzlem, pikselin çevresindeki yamayı komşu görüntüye taşıyan homografiyi verir:
+
+$$ H = K_2\left(R + \frac{t\,n^T}{d}\right)K_1^{-1} $$
+
+Düzlem doğruysa iki yama aynı görünür. Benzerlik **NCC** ile ölçülür:
+
+$$ \mathrm{NCC}(a,b) = \frac{\sum_i (a_i-\bar a)(b_i-\bar b)}{\sqrt{\sum_i (a_i-\bar a)^2\,\sum_i (b_i-\bar b)^2}} \in [-1, 1] $$
+
+Ortalama çıkarılıp ölçeğe bölündüğü için $b = \alpha a + \beta$ ($\alpha>0$) gibi parlaklık ve kontrast farkları sonucu değiştirmez.
+
+**PatchMatch, bütün derinlikleri denemeden doğru düzlemi bulur:**
+
+1. **Rastgele başlatma:** Her piksele rastgele $(d, n)$ verilir. Çoğu yanlıştır ama yüz binlerce piksel içinde bazıları şans eseri doğruya yakındır.
+2. **Yayılım:** Piksel, komşusunun düzlemini dener; NCC'si daha iyiyse onu alır. Komşu pikseller çoğunlukla aynı yüzeyde olduğundan bir doğru tahmin çevresine yayılır.
+3. **Rastgele iyileştirme:** Eldeki düzlem küçük rastgele oynamalarla denenir, daha iyiyse tutulur. 2 ve 3 birkaç tur yinelenir.
+4. **Geometrik tutarlılık:** Komşu görüntülerin derinlik haritalarıyla çelişen tahminler cezalandırılır.
+
+**Birleştirme:** Her görüntünün derinlik haritası 3B noktalara çevrilir. Aynı yeri gösteren noktalar tek noktada toplanır; en az iki görüntünün uyuşmadığı tahminler atılır.
+
+**Söylenecek:** "Her piksel önce rastgele bir derinlik tahmin ediyor. Doğru tahmin eden piksel cevabını komşusuna söylüyor; birkaç turda doğru derinlik bütün yüzeye yayılıyor."
+
+**Bizim ölçümümüz:** OpenMVS'in 640 px alt sınırı yüzünden 800 px'lik karelerimiz önce hiç küçültülmüyordu. Yarım çözünürlüğe ve normal süreç önceliğine geçince görüntü başına süre 23 s'den 3,3 s'ye indi. Doku yine tam çözünürlüklü fotoğraflardan alınıyor.
+
+## 16. Yüzey oluşturma: Delaunay + graph cut
+
+1. Yoğun noktalar **Delaunay dörtyüzlülerine** bölünür: uzay, noktaları köşe kabul eden hücrelerle boşluksuz dolar.
+2. Her hücre "içeri" ya da "dışarı" etiketi alacaktır. Kanıt kameralardan gelir: kamera noktayı gördüyse aradaki ışın **boşluktan** geçmiştir, o hücreler dışarı oyu alır. Noktanın hemen arkasındaki hücre içeri oyu alır.
+3. Etiketler bir enerjiyi en aza indirir:
+
+$$ E(\ell) = \sum_{h} D_h(\ell_h) + \sum_{(h,k)} W_{hk}\,[\ell_h \ne \ell_k] $$
+
+İlk terim görünürlük oylarına uymayı, ikincisi pürüzsüz bir sınırı ister. İki etiketli bu problem **en küçük kesim** (min-cut / max-flow) ile kesin çözülür.
+
+4. İçeri ve dışarı hücreler arasındaki üçgenler yüzeydir. Sonra yüzey düzleştirilir ve en çok 200 bin üçgene indirilir.
+
+**Bizim eklediğimiz adım:** Graph cut kapalı bir hacim aradığı için terrazzo saksının ağzını ve altını, orada hiç nokta yokken uydurma bir kapakla örttü. Yoğun buluttan uzak üçgenleri (bulut köşegeninin %1,5'i) siliyoruz.
+
+**Söylenecek:** "Kamera bir noktayı görebildiyse arada bir şey yoktur. Bütün kameraların bu 'burası boş' oylarını toplayıp boşluk ile ürünü ayıran en ucuz sınırı kesiyoruz; o sınır ürünün yüzeyi."
+
+## 17. Doku kaplama
+
+1. **Görüntü seçimi:** Her üçgen birçok fotoğrafta görünür. Onu en ayrıntılı (yakından, karşıdan ve net) gören fotoğraf tercih edilir, engellenen ya da öbürlerinden çok farklı renk veren görüntüler elenir.
+2. **Komşu uyumu:** Komşu üçgenler farklı fotoğraf seçerse arada dikiş oluşur; bu değişim cezalandırılır. Yine bölüm 16'daki türden bir enerjidir: veri terimi + komşuluk terimi.
+3. **Atlas:** Aynı fotoğraftan gelen üçgen grupları 2048 px'lik doku sayfalarına yerleştirilir. Her köşe, sayfadaki yerini (u, v) taşır.
+4. **Dikiş dengeleme (kuram):** Her parçaya küçük bir renk düzeltmesi $g$ eklenir; sınırda iki parçanın rengi eşitlenirken düzeltmenin parça içinde yavaş değişmesi istenir:
+
+$$ \min_g \sum_{\text{dikiş}} \big[(f_a+g_a)-(f_b+g_b)\big]^2 + \lambda \sum_{\text{komşu}} (g_i-g_j)^2 $$
+
+**Dürüstlük notu:** Dikiş dengeleme bizde **kapalı**. Hazır OpenMVS v2.4.0 Windows sürümü bu adımda dokunun %28–52'sini siyaha boyadı (SceauxCastle); kapatınca siyah oranı %0 oldu. ABO fotoğraflarında ışık sabit olduğu için dikişler göze çarpmıyor.
+
+**Söylenecek:** "Yeni renk üretmiyoruz: modeldeki her üçgen, onu en iyi gören gerçek fotoğraftan kesilip yapıştırıldı."
+
+## 18. Dokulu modelin sınırlılıkları ve ölçümleri
+
+Ölçümler tek çalıştırmadır (i5-1235U, 16 GB RAM, ekran kartı yok).
+
+| Model | Görüntü | SfM (s) | Hazırlık (s) | Yoğun bulut (s) | Yüzey (s) | Doku (s) | MVS toplam (s) | Yoğun nokta | Yüz | GLB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Beton saksı | 36 | 107,1 | 2,5 | 207,1 | 109,2 | 41,6 | 360,3 | 273762 | 199978 | 6,0 MB |
+| Terrazzo saksı | 36 | 88,4 | 1,9 | 129,5 | 34,8 | 31,3 | 197,5 | 209127 | 199695 | 6,1 MB |
+| SceauxCastle | 11 | 27,1 | 1,3 | 111,1 | 13,9 | 21,4 | 147,7 | 89885 | 167262 | 4,5 MB |
+
+RefineMesh varsayılan olarak kapalıdır. Beton saksıda 95 s sürdü ve yüzeyi yaklaşık 30 bin üçgene indirdi; çıktısının görsel kalitesi karşılaştırılmadı.
+
+- **Taban boş:** Kamera altı hiç görmedi. Eksik veriyi uydurmak yerine boş bırakıyoruz.
+- **İç duvar:** Saksının içi neredeyse hiç görünmüyor. Yukarıdan bakınca içeride görülen desen, dış duvarın arka yüzüdür.
+- **Parlak ve dokusuz yüzeyler:** Yansıma kamerayla birlikte yer değiştirir, düz renkte bütün yamalar birbirine benzer. İki durumda da NCC yanıltır ve delik oluşabilir.
+- **CPU süresi:** NVIDIA kart olmadığı için derinlik tahmini CPU'da ve yarım çözünürlükte. Sürenin en büyük bölümü bu adım.
+- **SfM'e bağımlılık:** Kameralar yanlışsa MVS bunu düzeltemez. Bu yüzden terrazzo için 36 görüntü kullanıyoruz (bölüm 13.6).
+- **Maske:** Beyaz ya da saydam zeminde ürün maskeyle ayrılır. Başka zeminde model seyrek bulutun kutusuna kırpılır ve ürünün altındaki zemin modelde kalır.
+
+**Söylenecek:** "Model yalnızca kameranın gördüğünü bilir. Altı boş, çünkü altını hiç fotoğraflamadık."
+
+**Demo:** "Kayıtlı sonuç" ekranı dokulu modeli hesaplama yapmadan ve internetsiz açar. Canlı hesaplamayı sunum sırasında baştan sona beklemeyin.

@@ -11,3 +11,4 @@ plotly
 streamlit
 open3d
 pycolmap
+trimesh

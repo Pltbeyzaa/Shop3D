@@ -14,6 +14,9 @@ NEDEN HİZALAMA GEREKİYOR?
 """
 from __future__ import annotations
 
+import base64
+from pathlib import Path
+
 import cv2
 import numpy as np
 import plotly.graph_objects as go
@@ -21,6 +24,19 @@ import plotly.graph_objects as go
 from .geometry import Rekonstruksiyon
 
 EN_COK_NOKTA = 60_000
+MODEL_VIEWER = Path(__file__).resolve().parent.parent / "assets/model-viewer.min.js"
+
+
+def model_html(glb: bytes, yukseklik: int = 620) -> str:
+    """Dokulu modeli döndürülebilir gösteren, kendi kendine yeten HTML. Hem <model-viewer> kodu hem
+    GLB sayfaya gömülür; internet gerekmez."""
+    veri = base64.b64encode(glb).decode()
+    return f"""<!doctype html><html lang="tr"><meta charset="utf-8">
+<style>body{{margin:0;background:#f4f5f7}}model-viewer{{width:100%;height:{yukseklik}px;--poster-color:#f4f5f7}}</style>
+<model-viewer alt="Ürünün döndürülebilir dokulu 3B modeli" src="data:model/gltf-binary;base64,{veri}"
+ camera-controls auto-rotate rotation-per-second="20deg" camera-orbit="30deg 70deg auto" min-camera-orbit="auto 0deg auto"
+ max-camera-orbit="auto 180deg auto" interaction-prompt="none" touch-action="pan-y"></model-viewer>
+<script type="module">{MODEL_VIEWER.read_text(encoding="utf-8")}</script></html>"""
 
 
 def hizala(noktalar: np.ndarray, rec: Rekonstruksiyon) -> tuple[np.ndarray, np.ndarray]:

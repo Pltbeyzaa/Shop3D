@@ -38,7 +38,7 @@ COLMAP ARKA PLANDA NE YAPIYOR?
     * Özellik sayısı: CPU'da eşleştirme süresi özellik sayısının karesiyle artar (görüntü başına
       7650 özellikle 288 çift 156 s sürdü). COLMAP normalde görüntüyü 2 kat büyütüp çıkarır;
       burada önce büyütmeden çıkarılır, ortalama 1500'ün altındaysa büyütmeyle yinelenir.
-    * Yoğun MVS (patch_match_stereo) CUDA istediği için kapsam dışıdır.
+    * COLMAP'in yoğun MVS'i (patch_match_stereo) CUDA ister; yoğun adım OpenMVS ile CPU'da yapılır.
 """
 from __future__ import annotations
 
@@ -187,6 +187,12 @@ def _calistir(goruntuler, kok, ilerleme, n_ozellik, is_parcacigi, sirali) -> Rek
         pycolmap.bundle_adjustment(rec, ba)
         rec.update_point_3d_errors()
     sureler["sfm"] = time.perf_counter() - t0
+
+    # MVS hattı (mvs_openmvs.py) son modeli ve görüntüleri çalışma klasöründen okur.
+    son = kok / "model"
+    shutil.rmtree(son, ignore_errors=True)
+    son.mkdir()
+    rec.write(son)
 
     noktalar = np.array([p.xyz for p in rec.points3D.values()]).reshape(-1, 3)
     renkler = np.array([p.color for p in rec.points3D.values()], dtype=np.uint8).reshape(-1, 3)

@@ -1,6 +1,8 @@
-# Shop3D – Ürün Fotoğraflarından 3B Nokta Bulutu
+# Shop3D – Ürün Fotoğraflarından Dokulu 3B Model
 
-Shop3D, bir ürünün farklı açılardan çekilmiş fotoğraflarından kamera konumlarını ve ürünün 3B nokta bulutunu hesaplayan bir bilgisayarlı görü projesidir. Sonuç web arayüzünde döndürülebilir ve PLY olarak indirilebilir.
+Shop3D, bir ürünün farklı açılardan çekilmiş fotoğraflarından kamera konumlarını hesaplayan ve ürünün gerçek renkli, yüzeyli 3B modelini üreten bir bilgisayarlı görü projesidir. Model web arayüzünde döndürülebilir ve GLB olarak indirilebilir. Nokta bulutu ve kameralar "Teknik görünüm" sekmesindedir (PLY).
+
+![Beton saksının dokulu modeli](outputs/07_beton_saksi_model.png)
 
 Projede iki rekonstrüksiyon yöntemi var:
 
@@ -25,6 +27,20 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+### OpenMVS (dokulu model için)
+
+Depoda yoktur, bir kez indirilir (22 MB, yalnızca CPU). Kurulmazsa arayüz çalışır ama "Dokulu model oluştur" adımı kapalı kalır; kayıtlı dokulu modeller yine açılır.
+
+```powershell
+$url = "https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_Windows_x64.zip"
+Invoke-WebRequest $url -OutFile openmvs.zip
+(Get-FileHash openmvs.zip).Hash   # 0C31660C15C9EBC4C106873CF67564D9570D404AEF7A6403451DA1B6178B2167
+Expand-Archive openmvs.zip tools/openmvs
+Remove-Item openmvs.zip
+```
+
+macOS / Linux için aynı sayfadaki `OpenMVS_macOS_arm64.zip` ya da `OpenMVS_Ubuntu_x64.zip` kullanılabilir; bu projede yalnızca Windows sürümü denendi.
+
 ## Veri
 
 Görüntüler depoda yok; iki komutla indirilir. ABO betiği yalnızca metadata'yı (~95 MB) ve seçilen 5 ürünün karelerini alır, 40 GB'lık arşivi indirmez. Yarıda kalırsa yeniden çalıştırın, kaldığı yerden sürer.
@@ -44,10 +60,11 @@ python scripts/03_two_view.py              # E, R, t, epipolar doğrular, üçge
 python scripts/04_reconstruct.py --input data/sample/SceauxCastle/images --method colmap
 python scripts/04_reconstruct.py --input data/abo/planter_cc4b362e --method opencv --step 2
 python scripts/05_evaluate.py              # uzun sürer, arka planda çalıştırın
+python scripts/07_textured_model.py --input data/sample/SceauxCastle/images   # dokulu GLB
 streamlit run app.py                       # web arayüzü
 ```
 
-Arayüzdeki **"Kayıtlı sonuç"** seçeneği, `outputs/kayitli/` içindeki doğrulanmış modeli veri indirmeden ve hesaplama yapmadan açar. Yenisini üretmek için: `python scripts/06_save_model.py --input data/abo/planter_cc4b362e --step 2`.
+Arayüzdeki **"Kayıtlı sonuç"** seçeneği, `outputs/kayitli/` içindeki doğrulanmış dokulu modelleri veri indirmeden, hesaplama yapmadan ve internetsiz açar. Yenisini üretmek için: `python scripts/06_save_model.py --input data/abo/planter_cc4b362e --step 2 --texture`.
 
 ## Mimari
 
@@ -61,9 +78,13 @@ fotoğraflar
    ├── src/sfm_opencv.py     (A) kendi artımlı SfM + bundle adjustment
    ├── src/sfm_colmap.py     (B) pycolmap
    ▼
-   │  src/pointcloud.py      istatistiksel + yarıçap temizliği, DBSCAN, PLY
+   ├── src/pointcloud.py     teknik görünüm: istatistiksel + yarıçap temizliği, DBSCAN, PLY
    ▼
-   │  src/visualize.py       Plotly
+   │  src/mvs_openmvs.py     (B)'nin kameralarıyla OpenMVS:
+   │                         bozulma düzeltme → yoğun nokta bulutu (PatchMatch)
+   │                         → yüzey (Delaunay + graph cut) → doku → GLB
+   ▼
+   │  src/visualize.py       <model-viewer> (assets/, internetsiz) ve Plotly
  app.py                      Streamlit arayüzü
 ```
 
@@ -152,8 +173,25 @@ Doğru kurulan modeller:
 - **Geri izdüşüm hatası yanıltabilir:** 1 pikselin altında hatası olan ama kamera açıları onlarca derece yanlış modeller gördük.
 - **Kararsızlık:** Terrazzo saksı 18 görüntüde güvenilir değil: altı COLMAP çalıştırmasının yalnızca biri doğru çıktı; mapper'ı tek iş parçacığına indirmek de düzeltmedi (3 denemede 43–47°). 36 görüntüde iki bağımsız çalıştırma aynı doğrulukta çıktı.
 - **Dokusuz ve parlak ürünler:** Tamamen beyaz ya da rugan ayakkabılarda nokta bulutunun seyrek çıkması beklenir. Siyah çantada 12 denemenin hiçbiri doğru model vermedi.
-- **Temizlik ayarı iki modelde sınandı:** Güncel ayarla kayıtlı terrazzo modelinde 8540 noktanın 8408'i, beton saksıda 4935 noktanın 4770'i kalıyor. Öteki ürünlerde denenmedi; ham bulut arayüzde anahtarla açılabilir.
-- Sonuç seyrek nokta bulutudur; mesh ve gerçek ölçek yoktur.
+- **Temizlik ayarı iki modelde sınandı:** Güncel ayarla kayıtlı terrazzo modelinde 8542 noktanın 8411'i, 18 görüntülü beton saksıda 4935 noktanın 4770'i kalıyor. Öteki ürünlerde denenmedi; ham bulut arayüzde anahtarla açılabilir.
+- **Taban ve iç yüzey:** Kameranın görmediği alt yüzey boş çıkar. Saksının içi de görülmediğinden, yukarıdan bakınca dış duvarın arka yüzü görünür. Hiçbir fotoğrafın görmediği küçük parçalar gridir.
+- **Parlak ve dokusuz yüzeylerde delik** oluşabilir: PatchMatch benzer yama bulamaz.
+- **Süre:** NVIDIA kart olmadığından MVS CPU'da çalışır; süreler aşağıdaki tabloda.
+- **Dikiş dengeleme kapalı:** Hazır OpenMVS v2.4.0 Windows sürümünde bu adım dokuyu karartıyor (`src/mvs_openmvs.py`). Fotoğraflar arasında ışık değişirse doku parçalarının sınırları görülebilir.
+- **Kendi fotoğraflarınızda zemin:** Arka plan beyaz ya da saydam değilse maske çıkmaz; ürünün altındaki zemin de modele girer. Bu durum yalnızca SceauxCastle ile denendi, gerçek ürün fotoğrafıyla denenmedi.
+- Gerçek ölçek (cm) yoktur.
+
+### Dokulu model ölçümleri
+
+i5-1235U, 16 GB RAM, ekran kartı yok; tek çalıştırma.
+
+| Model | Görüntü | SfM (s) | Hazırlık (s) | Yoğun bulut (s) | Yüzey (s) | Doku (s) | MVS toplam (s) | Yoğun nokta | Yüz | GLB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Beton saksı | 36 | 107,1 | 2,5 | 207,1 | 109,2 | 41,6 | 360,3 | 273762 | 199978 | 6,0 MB |
+| Terrazzo saksı | 36 | 88,4 | 1,9 | 129,5 | 34,8 | 31,3 | 197,5 | 209127 | 199695 | 6,1 MB |
+| SceauxCastle | 11 | 27,1 | 1,3 | 111,1 | 13,9 | 21,4 | 147,7 | 89885 | 167262 | 4,5 MB |
+
+RefineMesh varsayılan olarak kapalıdır. Beton saksıda 95 s sürdü ve yüzeyi yaklaşık 30 bin üçgene indirdi; çıktısının görsel kalitesi karşılaştırılmadı.
 
 ## Gerçek kullanım: satıcılar için fotoğraflama kılavuzu
 
@@ -169,13 +207,17 @@ Projede hazır veri kullanıldı. Bir satıcı kendi ürününü çekecekse:
 
 - **SAM 2** ile karmaşık arka planlarda ürün ayrıştırma (şu an yalnızca beyaz ya da saydam zemin ayrılıyor).
 - **DUSt3R** gibi öğrenme tabanlı yöntemlerle dokusuz ürünlerde geometri tahmini.
-- Yoğun MVS (CUDA'lı GPU ile), ardından mesh ve doku kaplama.
+- CUDA'lı GPU ile tam çözünürlükte MVS; dikiş dengelemesi çalışan bir OpenMVS derlemesi.
 - Gerçek ayakkabı fotoğraflarıyla test.
 
 ## Kaynaklar ve lisans
 
 - **Data: Amazon Berkeley Objects, Amazon.com, CC BY 4.0** (<https://amazon-berkeley-objects.s3.amazonaws.com/index.html>). `outputs/` altındaki ürün görselleri ve nokta bulutları bu veriden üretilmiştir. Collins vd., *ABO: Dataset and Benchmarks for Real-World 3D Object Understanding*, CVPR 2022.
 - SceauxCastle görüntüleri: Copyright 2012 Pierre Moulon.
+- OpenMVS (Cernea, AGPL-3.0; ayrı program olarak çağrılır, depoda dağıtılmaz): <https://github.com/cdcseacave/openMVS>
+- `<model-viewer>` 4.4.0 (Google, Apache-2.0; `assets/model-viewer.LICENSE`).
+- Barnes vd., *PatchMatch*, SIGGRAPH 2009. Bleyer vd., *PatchMatch Stereo*, BMVC 2011.
+- Waechter vd., *Let There Be Color! Large-Scale Texturing of 3D Reconstructions*, ECCV 2014.
 - Schönberger ve Frahm, *Structure-from-Motion Revisited*, CVPR 2016 (COLMAP).
 - Lowe, *Distinctive Image Features from Scale-Invariant Keypoints*, IJCV 2004.
 - Rublee vd., *ORB: An Efficient Alternative to SIFT or SURF*, ICCV 2011.

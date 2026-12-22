@@ -32,6 +32,7 @@ outputs/*
 !outputs/05_degerlendirme.png
 !outputs/06_arayuz.png
 !outputs/06_kayitli_sonuc.png
+!outputs/07_*.png
 !outputs/kayitli/
 
 # Yerel ayar ve gizli bilgiler
@@ -41,3 +42,6 @@ outputs/*
 CLAUDE.md
 .DS_Store
 Thumbs.db
+
+# OpenMVS ikili dosyaları: README'deki adımla indirilir
+tools/openmvs/
