@@ -13,18 +13,21 @@ CSV = KOK / "outputs/05_degerlendirme.csv"
 SONUC = KOK / "outputs/galeri/sonuclar.md"
 
 # Yöntem başına sabit renk (doğrulanmış kategorik paletin ilk üç yuvası; üç seri saçılımda da ayırt edilir)
-YONTEM = {"colmap": ("COLMAP (SIFT)", "#257de0"), "opencv-sift": ("Kendi hattımız (SIFT)", "#f47230"),
-          "opencv-orb": ("Kendi hattımız (ORB)", "#00b894")}
-METIN, IKINCIL, IZGARA = "#1e1b2e", "#6b6780", "#ece9f5"
-YAZI = dict(family="Inter, sans-serif", color=METIN, size=13)
+YONTEM = {"colmap": ("COLMAP (SIFT)", "#4F46E5"), "opencv-sift": ("Kendi hattımız (SIFT)", "#F97316"),
+          "opencv-orb": ("Kendi hattımız (ORB)", "#64748B")}
+METIN, IKINCIL, IZGARA = "#0F172A", "#64748B", "#E2E8F0"
+YAZI = dict(family="Inter, sans-serif", color=METIN, size=14)
 
 
 def duzen(fig: go.Figure, yukseklik: int = 380, **eksen) -> go.Figure:
     fig.update_layout(font=YAZI, height=yukseklik, margin=dict(l=10, r=10, t=10, b=10), paper_bgcolor="#ffffff",
                       plot_bgcolor="#ffffff", hoverlabel=dict(bgcolor="#ffffff", font=YAZI, bordercolor=IZGARA),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None), **eksen)
-    fig.update_xaxes(gridcolor=IZGARA, zerolinecolor=IZGARA, linecolor=IZGARA, tickfont=dict(color=IKINCIL))
-    fig.update_yaxes(gridcolor=IZGARA, zerolinecolor=IZGARA, linecolor=IZGARA, tickfont=dict(color=IKINCIL))
+    fig.update_xaxes(gridcolor=IZGARA, zerolinecolor=IZGARA, linecolor=IZGARA, tickfont=dict(color=IKINCIL, size=14),
+                     title_font=dict(size=14))
+    fig.update_yaxes(gridcolor=IZGARA, zerolinecolor=IZGARA, linecolor=IZGARA, tickfont=dict(color=IKINCIL, size=14),
+                     title_font=dict(size=14))
+    fig.update_layout(legend_font_size=14)
     return fig
 
 
@@ -47,7 +50,7 @@ def isi_haritasi(d: pd.DataFrame) -> go.Figure:
     fig = go.Figure(go.Heatmap(
         z=z, x=[str(g) for g in goruntu], y=[YONTEM[y][0] for y in sira], text=metin, texttemplate="%{text}",
         textfont=dict(size=16, family="Inter, sans-serif"), zmin=0, zmax=int(n.max().max()), xgap=3, ygap=3,
-        colorscale=[[0, "#eef4fc"], [0.5, "#7fb2ec"], [1, "#0f4c95"]], showscale=False,
+        colorscale=[[0, "#EEF2FF"], [0.5, "#A5B4FC"], [1, "#4F46E5"]], showscale=False,
         hovertemplate="%{y}<br>%{x} görüntü: %{text} ürün doğru kuruldu<extra></extra>"))
     fig = duzen(fig, 300, xaxis_title="görüntü sayısı", xaxis_type="category")
     fig.update_yaxes(autorange="reversed")
@@ -64,7 +67,7 @@ def ortanca_aci(d: pd.DataFrame) -> go.Figure:
                                  hovertemplate=f"{ad}<br>%{{x}} görüntü<br>ortanca açı hatası %{{y:.2f}}°"
                                                "<br>%{customdata} başarılı deneme<extra></extra>"))
     fig.add_hline(y=5, line=dict(color=IKINCIL, width=1, dash="dot"),
-                  annotation=dict(text="5° (doğru model sınırı)", font=dict(color=IKINCIL, size=12)),
+                  annotation=dict(text="5° (doğru model sınırı)", font=dict(color=IKINCIL, size=14)),
                   annotation_position="top left")
     tepe = float(np.nanmax([t.y.max() for t in fig.data]))
     fig.update_yaxes(type="log", title="ortanca açı hatası (°, log)", tickvals=[0.01, 0.1, 1, 10, 100], ticktext=["0,01", "0,1", "1", "10", "100"], range=[-1.3, np.log10(tepe) + 0.25])
@@ -83,7 +86,7 @@ def sacilim(d: pd.DataFrame) -> go.Figure:
             hovertemplate=f"{ad}<br>%{{customdata[0]}}, %{{customdata[1]}} görüntü (%{{customdata[2]}} kamera)"
                           "<br>geri izdüşüm %{x:.2f} px<br>açı hatası %{y:.2f}°<extra></extra>"))
     fig.add_hline(y=5, line=dict(color=IKINCIL, width=1, dash="dot"),
-                  annotation=dict(text="5°", font=dict(color=IKINCIL, size=12)), annotation_position="top left")
+                  annotation=dict(text="5°", font=dict(color=IKINCIL, size=14)), annotation_position="top left")
     alt, ust = d["aci_hatasi"].min(), d["aci_hatasi"].max()
     fig.update_yaxes(type="log", title="açı hatası (°, log)", tickvals=[0.01, 0.1, 1, 10, 100], ticktext=["0,01", "0,1", "1", "10", "100"], range=[np.log10(alt) - 0.2, np.log10(ust) + 0.2])
     fig.update_xaxes(title="ortalama geri izdüşüm hatası (px)")
@@ -128,8 +131,8 @@ def _neden(nedenler: pd.Series) -> str:
     return tur.value_counts().index[0]
 
 
-st.markdown("### Deneyler")
-st.caption("5 ABO ürünü × 3 yöntem × 4 görüntü sayısı = 60 deneme. Açı hatası, döner tablanın bilinen "
+arayuz.sayfa_basligi("Deneyler", 'Hangi yöntem, kaç fotoğrafla <span class="vurgulu">doğru</span> çalışıyor?',
+                     "5 ABO ürünü × 3 yöntem × 4 görüntü sayısı = 60 deneme. Açı hatası, döner tablanın bilinen "
            "açılarına göre ölçüldü. Grafiklerin üzerine gelince ayrıntı görünür.")
 
 if not CSV.exists():
@@ -138,15 +141,15 @@ else:
     d = veri(CSV.stat().st_mtime)
     sol, sag = st.columns(2, gap="large")
     with sol, st.container(border=True, key="panel_isi"):
-        st.markdown("**Doğru kurulan model sayısı**")
+        st.html('<h3 class="h3">Doğru kurulan model sayısı</h3>')
         st.caption("Doğru: kameraların en az %90'ı yerleşmiş ve açı hatası 5°'den küçük. Hücre: doğru / ürün.")
         st.plotly_chart(isi_haritasi(d), width="stretch", key="isi", config={"displaylogo": False})
     with sag, st.container(border=True, key="panel_aci"):
-        st.markdown("**Görüntü sayısına göre ortanca açı hatası**")
+        st.html('<h3 class="h3">Görüntü sayısına göre ortanca açı hatası</h3>')
         st.caption("Model kurulabilen denemelerin ortancası. Görüntü azaldıkça hata hızla büyüyor.")
         st.plotly_chart(ortanca_aci(d), width="stretch", key="aci", config={"displaylogo": False})
     with st.container(border=True, key="panel_sacilim"):
-        st.markdown("**Düşük piksel hatası doğru model demek değil**")
+        st.html('<h3 class="h3">Düşük piksel hatası doğru model demek değil</h3>')
         st.caption("Her nokta bir deneme. Geri izdüşüm hatası hemen hep 1 pikselin altında; yine de açı hatası "
                    "80°'ye çıkabiliyor. Piksel hatası modelin kendi içinde tutarlı olduğunu gösterir, "
                    "gerçeğe uyduğunu değil.")
@@ -164,7 +167,7 @@ else:
 @st.fragment(run_every="30s")
 def galeri_bolumu() -> None:
     """Kuyruk ilerledikçe kendiliğinden yenilenir (30 saniyede bir dosyayı yeniden okur)."""
-    st.markdown("**Galeri kalite kapısı, kategoriye göre**")
+    st.html('<h3 class="h3">Galeri kalite kapısı, kategoriye göre</h3>')
     ozet = galeri_tablosu()
     if ozet is None:
         st.info("Galeri üretimi henüz başlamadı.", icon=":material/hourglass_top:")

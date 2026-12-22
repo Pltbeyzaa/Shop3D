@@ -8,7 +8,8 @@ NE YAPAR?
     kameralar -> yoğun bulut -> yüzey -> doku adımlarıyla model üretme).
 
 NASIL ÇALIŞIR?
-    Bu dosya yalnızca sayfa düzenini, temayı ve başlık bandını kurar; sayfalar app_pages/
+    Bu dosya yalnızca sayfa düzenini, temayı, üst bandı ve alt bilgiyi kurar (Streamlit'in kendi
+    menüsü gizlidir; gezinme src/arayuz.py'deki üst banttadır); sayfalar app_pages/
     altındadır, ortak parçalar src/arayuz.py'dedir. Sayfada beklenmeyen bir hata olursa
     kullanıcıya sade bir ileti gösterilir, ayrıntı yalnızca sunucu günlüğüne yazılır.
 
@@ -35,12 +36,14 @@ sayfa = st.navigation([
             help="60 denemenin etkileşimli grafikleri ve galeri kalite kapısının kategori tablosu."),
     st.Page("app_pages/model.py", title="Model", icon=":material/view_in_ar:", visibility="hidden",
             help="Seçilen modelin büyük 3B görünümü, fotoğrafları ve ölçümleri."),
-], position="top")
+], position="hidden")
 
-arayuz.stil_ve_bant()
+arayuz.stil()
+arayuz.ust_bant("Galeri" if sayfa.title == "Model" else sayfa.title)
 try:
     sayfa.run()
 except Exception:  # st.rerun / switch_page BaseException'dır, buraya düşmez
     logging.getLogger("shop3d").exception("Sayfa hatası")
     st.error("Beklenmeyen bir sorun oluştu. Sayfayı yenileyip tekrar deneyin; sorun sürerse "
              "başka fotoğraflarla deneyin.", icon=":material/error:")
+arayuz.alt_bilgi()

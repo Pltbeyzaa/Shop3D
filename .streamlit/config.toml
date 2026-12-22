@@ -8,6 +8,7 @@ gatherUsageStats = false
 [client]
 showErrorDetails = "none"      # ham Python hatası hiçbir ekranda görünmesin
 toolbarMode = "minimal"
+showSidebarNavigation = false
 
 [[theme.fontFaces]]
 family = "Inter"
@@ -25,19 +26,25 @@ unicodeRange = "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
 base = "light"
 font = "Inter"
 headingFont = "Inter"
-primaryColor = "#6d28d9"            # mor; beyaz düğme yazısıyla yeterli kontrast
-linkColor = "#5b21b6"
-backgroundColor = "#f7f6fb"
-secondaryBackgroundColor = "#eeecf7"
-textColor = "#1e1b2e"
-borderColor = "#e2def0"
+primaryColor = "#4F46E5"            # indigo: butonlar, bağlantılar, aktif durumlar
+linkColor = "#4F46E5"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#0F172A"
+borderColor = "#E2E8F0"
+baseFontSize = 16
 baseRadius = "large"
-buttonRadius = "full"
+buttonRadius = "medium"
 showSidebarBorder = false
-headingFontWeights = [800, 700, 700, 600, 600, 600]
-metricValueFontWeight = 700
-paddingTop = "1rem"
+headingFontWeights = [800, 700, 600, 600, 600, 600]
+headingFontSizes = ["3rem", "1.875rem", "1.25rem", "1.125rem", "1rem", "1rem"]
+metricValueFontWeight = 800
+paddingTop = "0rem"
+greenColor = "#16A34A"
+orangeColor = "#F97316"
+blueColor = "#4F46E5"
+violetColor = "#4F46E5"
 
 [theme.sidebar]
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f7f6fb"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F8FAFC"

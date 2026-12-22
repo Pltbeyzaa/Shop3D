@@ -62,14 +62,28 @@ def sayi(yol: Path, anahtar: str) -> int | None:
 
 
 st.html("""<style>
-[class*="st-key-adim_"] { background: #fff; border: 1px solid #ece9f5 !important; border-radius: 20px !important;
-  box-shadow: 0 4px 16px rgba(30, 27, 46, .06); }
+.akis { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .4rem 0 1.6rem; }
+.akis .dugum { display: inline-flex; align-items: center; gap: .5rem; background: #fff; border: 1px solid #E2E8F0;
+  border-radius: 999px; padding: .45rem .95rem .45rem .5rem; font-size: 15px; font-weight: 600; color: #0F172A; }
+.akis .dugum b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #4F46E5;
+  color: #fff; font-size: 14px; }
+.akis .ok { color: #4F46E5; font-weight: 700; font-size: 18px; }
+[class*="st-key-adim_"] { position: relative; background: #fff; border: 1px solid #E2E8F0 !important; border-radius: 18px !important;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04); transition: transform .2s ease, box-shadow .2s ease; overflow: visible !important; }
+[class*="st-key-adim_"]:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(15,23,42,.08); }
 [class*="st-key-adim_"] img { border-radius: 12px; }
+.st-key-adim_1::after, .st-key-adim_3::after, .st-key-adim_5::after, .st-key-adim_7::after { content: "→"; position: absolute;
+  right: -19px; top: 50%; transform: translateY(-50%); z-index: 3; width: 22px; text-align: center; font-size: 20px;
+  font-weight: 700; color: #4F46E5; background: #F8FAFC; }
+.kart-bas { display: flex; align-items: center; gap: .8rem; margin-bottom: .2rem; }
+.kart-bas .no { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: rgba(79,70,229,.09); color: #4F46E5; font-size: 16px; font-weight: 800; }
 </style>""")
-st.markdown("### Nasıl çalışır?")
-st.caption("Ürünün çevresinde çekilmiş fotoğraflardan döndürülebilir, dokulu bir 3B modele sekiz adımda.")
-st.html('<div class="adimlar">' + '<span class="ok">→</span>'.join(
-    f'<div class="adim"><span class="no">{i}</span>{a}</div>' for i, a in enumerate(
+arayuz.sayfa_basligi("Nasıl çalışır", 'Fotoğraftan <span class="vurgulu">3B modele</span> sekiz adım',
+                     "Ürünün etrafında çekilmiş fotoğraflar sırayla bu adımlardan geçer. Her kartta adımın ne yaptığı ve "
+                     "terrazzo saksı örneğinden gerçek bir ara çıktı var.")
+st.html('<div class="akis">' + '<span class="ok">→</span>'.join(
+    f'<span class="dugum"><b>{i}</b>{a}</span>' for i, a in enumerate(
         ["Fotoğraflar", "Özellikler", "Eşleştirme", "Kamera pozu", "Yoğun bulut", "Yüzey", "Doku", "3B model"], 1))
     + "</div>")
 
@@ -87,8 +101,8 @@ yuz = sayi(olcum, "yuz")
 
 def kart(no: int, baslik: str, cumle: str, icerik) -> None:
     with st.container(border=True, key=f"adim_{no}", height="stretch"):
-        st.markdown(f"**{no}. {baslik}**")
-        st.caption(cumle)
+        st.html(f'<div class="kart-bas"><span class="no">{no:02d}</span><h3 class="h3">{baslik}</h3></div>'
+                f'<p class="govde" style="font-size:16px">{cumle}</p>')
         icerik()
 
 
@@ -152,6 +166,6 @@ ADIMLAR = [
     ("3B model", "Sonuç tarayıcıda döndürülebilen, 5 MB'tan küçük bir GLB dosyası.", model),
 ]
 
-with st.grid(2, min_column_width=420, gap="medium"):
+with st.grid(2, min_column_width=420, gap="large"):
     for i, (baslik, cumle, icerik) in enumerate(ADIMLAR, 1):
         kart(i, baslik, cumle, icerik)
