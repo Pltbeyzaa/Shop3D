@@ -1,15 +1,16 @@
 {
   "sureler": {
-    "hazirlik": 1.9,
-    "yogun": 129.5,
-    "yuzey": 34.8,
-    "doku": 31.3
+    "hazirlik": 2.0,
+    "yogun": 172.1,
+    "yuzey": 30.6,
+    "doku": 24.1
   },
-  "toplam_s": 197.5,
-  "yogun_nokta": 209127,
-  "yuzey_yuz": 199695,
-  "yuz": 199695,
+  "toplam_s": 228.8,
+  "yogun_nokta": 209895,
+  "yuzey_yuz": 119709,
+  "yuz": 119709,
   "doku_px": 2048,
   "doku_sayisi": 1,
-  "glb_bayt": 6088268
+  "glb_bayt": 4097256,
+  "jpeg_kalitesi": 92
 }
