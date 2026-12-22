@@ -31,6 +31,8 @@ sayfa = st.navigation([
             help="Fotoğraf yükleyip kameralar, yoğun bulut, yüzey ve doku adımlarıyla yeni model üretin."),
     st.Page("app_pages/nasil.py", title="Nasıl çalışır?", icon=":material/school:",
             help="Fotoğraftan 3B modele sekiz adım, her biri bir cümle ve bir görselle."),
+    st.Page("app_pages/deneyler.py", title="Deneyler", icon=":material/monitoring:",
+            help="60 denemenin etkileşimli grafikleri ve galeri kalite kapısının kategori tablosu."),
     st.Page("app_pages/model.py", title="Model", icon=":material/view_in_ar:", visibility="hidden",
             help="Seçilen modelin büyük 3B görünümü, fotoğrafları ve ölçümleri."),
 ], position="top")
