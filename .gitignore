@@ -35,6 +35,7 @@ outputs/*
 !outputs/07_*.png
 !outputs/08_*.png
 !outputs/10_*.png
+!outputs/11_*.png
 !outputs/aday_kolaj.png
 !outputs/ornek/
 # Kayıtlı modeller ve galeri: yalnızca seçilen 10-12 model aşağıda tek tek açılır
