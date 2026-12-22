@@ -28,6 +28,8 @@ def kart(m: arayuz.Model) -> None:
         elif m.fotolar:
             st.image(str(m.fotolar[0]), width="stretch", alt=f"{m.ad} fotoğrafı")
         st.badge(m.kategori_ad, color="violet")
+        if m.sentetik:
+            st.badge(arayuz.SENTETIK, color="orange", icon=":material/deployed_code:")
         st.markdown(f"**{m.ad}**")
         st.space("stretch")
         if st.button("Görüntüle", key=f"ac_{m.kimlik}", icon=":material/visibility:", width="stretch",

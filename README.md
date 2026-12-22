@@ -41,6 +41,10 @@ Remove-Item openmvs.zip
 
 macOS / Linux için aynı sayfadaki `OpenMVS_macOS_arm64.zip` ya da `OpenMVS_Ubuntu_x64.zip` kullanılabilir; bu projede yalnızca Windows sürümü denendi.
 
+### Blender (yalnızca ayakkabılar için)
+
+Taşınabilir `blender-5.3.1-windows-x64.zip` dosyasını <https://download.blender.org/release/Blender5.3/> adresinden indirip `tools/` altına açın (SHA256 `7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005`). Ayakkabı taramaları `data/gso/<ad>/` altına Gazebo Fuel'den indirilir: `https://fuel.gazebosim.org/1.0/GoogleResearch/models/<ad>/tip/<ad>.zip`.
+
 ## Veri
 
 Görüntüler depoda yok; iki komutla indirilir. ABO betiği yalnızca metadata'yı (~95 MB) ve seçilen 5 ürünün karelerini alır, 40 GB'lık arşivi indirmez. Yarıda kalırsa yeniden çalıştırın, kaldığı yerden sürer.
@@ -63,6 +67,9 @@ python scripts/05_evaluate.py              # uzun sürer, arka planda çalışt�
 python scripts/07_textured_model.py --input data/sample/SceauxCastle/images   # dokulu GLB
 python scripts/08_galeri_adaylar.py        # kategori tablosu, aday seçimi ve kolaj
 python scripts/09_galeri_uret.py           # galeri kuyruğu (kaldığı yerden sürer; uzun)
+python scripts/11_gso_uret.py              # ayakkabılar: GSO render -> SfM -> dokulu model -> yüzey doğruluğu
+python scripts/12_yedek_kuyruk.py          # yedek adaylar (galeri ve ayakkabı kuyruğundan sonra)
+python scripts/13_yuzey_onar.py --hepsi --uygula   # kayıtlı pozlarla MVS'i yeniden çalıştırıp yüzeyi onarır
 streamlit run app.py                       # web arayüzü
 ```
 
@@ -75,6 +82,8 @@ Arayüz üç sayfadır:
 Yazı tipi (`static/fonts/`, Inter, OFL) ve `<model-viewer>` (`assets/`) yereldedir; arayüz internetsiz çalışır. Tek bir model eklemek için: `python scripts/06_save_model.py --input data/abo/planter_cc4b362e --step 2 --texture`.
 
 Galeri üretimi (`09_galeri_uret.py`) her ürün için 36 kare indirir, kameraları hesaplar ve şu kapıyı uygular: kameraların en az %90'ı yerleşmiş, açı hatası 1°'den küçük. Geçen ürünlerin dokulu modeli (en çok 120 bin üçgen, 2048 px doku, 5 MB) üretilir. Durum `outputs/galeri/durum.json` dosyasında, sonuç tablosu `outputs/galeri/sonuclar.md` dosyasındadır.
+
+Dokulu modeller ayrıca bir **yüzey kalite kapısından** geçer (`mvs_openmvs.yuzey_kalitesi`): havada kopuk yassı parça olmamalı, açık kenar uzunluğu / √alan en çok 8 olmalı, dokusuz alan en çok %1 olmalı. Geçemeyen model galeride gösterilmez. `13_yuzey_onar.py` kayıtlı modelleri SfM'i tekrarlamadan (kayıtlı pozlarla) yeniden üretir; yeni model yalnızca ölçütlerde daha iyiyse eskisinin yerine geçer, sonuçlar `outputs/galeri/yuzey_onarim.md` dosyasındadır.
 
 ## Mimari
 
@@ -226,6 +235,9 @@ Projede hazır veri kullanıldı. Bir satıcı kendi ürününü çekecekse:
 - SceauxCastle görüntüleri: Copyright 2012 Pierre Moulon.
 - OpenMVS (Cernea, AGPL-3.0; ayrı program olarak çağrılır, depoda dağıtılmaz): <https://github.com/cdcseacave/openMVS>
 - `<model-viewer>` 4.4.0 (Google, Apache-2.0; `assets/model-viewer.LICENSE`).
+- **Google Scanned Objects, Google Research, CC BY 4.0** (<https://app.gazebosim.org/GoogleResearch/fuel/collections/Scanned%20Objects%20by%20Google%20Research>). Ayakkabı modelleri bu taramalardan Blender ile render edilen **sentetik** görüntülerden üretilmiştir; taramalar depoda dağıtılmaz. Downs vd., *Google Scanned Objects: A High-Quality Dataset of 3D Scanned Household Items*, ICRA 2022.
+- Blender 5.3.1 (GPL; ayrı program olarak çağrılır, depoda dağıtılmaz): <https://www.blender.org>
+- Inter yazı tipi (Rasmus Andersson, SIL OFL 1.1; `static/fonts/Inter-OFL.txt`).
 - Barnes vd., *PatchMatch*, SIGGRAPH 2009. Bleyer vd., *PatchMatch Stereo*, BMVC 2011.
 - Waechter vd., *Let There Be Color! Large-Scale Texturing of 3D Reconstructions*, ECCV 2014.
 - Schönberger ve Frahm, *Structure-from-Motion Revisited*, CVPR 2016 (COLMAP).

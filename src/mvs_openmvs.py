@@ -35,7 +35,12 @@ MATEMATİK
       varsayılan "normalin altı" yerine normal süreç önceliği; 40 s'lik ölçümler).
     * Dikiş dengeleme KAPALIDIR: hazır OpenMVS v2.4.0 Windows sürümünde global ya da yerel
       dengeleme açılınca dokunun %28-52'si siyah çıkıyor (SceauxCastle; ikisi de kapalıyken %0).
-    * Uydurma kapaklar: Yoğun buluttan uzak üçgenler silinir (bkz. _desteksizleri_sil).
+    * Uydurma kapaklar: Yoğun buluttan uzak ve YATAY (normali yukarıyla <30°) üçgenler silinir
+      (bkz. _desteksizleri_sil). Eskiden yön bakılmıyordu; dokusuz düz yan yüzeylerde (siyah bot)
+      yoğun nokta az olduğundan yan yüzeyin büyük üçgenleri de siliniyor, delik açılıyordu.
+    * Yüzey temizliği (_parcalari_temizle, _kucuk_delikleri_doldur): ana parçanın alanının %5'inden
+      küçük kopuk parçalar silinir; yarıçapı köşegenin DELIK_ORANI katından küçük delikler kapatılır
+      (saksı ağzı, ayakkabı ağzı gibi büyük açıklıklar kalır). İkisi de dokulamadan önce yapılır.
     * tower-mode kapalıdır: açıkken OpenMVS, çember çizen kameralarda sahnenin ortasına yapay
       bir silindir ekleyebilir.
     * GLB: y ekseni yukarı, boyut 1, ışıksız (unlit) malzeme. Fotoğraftaki ışık dokuya zaten
@@ -67,6 +72,13 @@ EN_COK_MB = 50
 EN_AZ_DERINLIK, EN_COK_DERINLIK = 320, 640   # derinlik haritasının uzun kenar sınırları (piksel)
 ASAMA_SINIRI_S = 1800
 DESTEK_ORANI = 0.015
+KAPAK_ACISI = 30.0     # derece: normali yukarı yönle bundan küçük açı yapan üçgen "yatay" sayılır
+PARCA_ORANI = 0.05     # ana parçanın alanına göre: bundan küçük kopuk parçalar silinir
+DELIK_ORANI = 0.02     # köşegene göre: yarıçapı bundan küçük delikler kapatılır
+# Yüzey kalite kapısı (yuzey_kalitesi): kayıtlı 26 model ve 5 eski sürümü ölçülüp görsel kontrolle seçildi
+KAPI_YASSI = 0.3       # kopuk parçanın en küçük / en büyük yayılımı bundan küçükse "yaprak" (bozuk parça)
+KAPI_DELIK = 8.0       # toplam açık kenar uzunluğu / sqrt(alan) en çok (delikli eskiler 8,4-11,7; iyiler <= 7,2)
+KAPI_DOKUSUZ = 0.01    # dokusuz (BOS_RENK) üçgenlerin alan payı en çok
 BOS_RENK = 0x9A9A9A   # hiçbir fotoğrafın görmediği üçgenler (OpenMVS varsayılanı turuncu)
 
 
@@ -154,9 +166,10 @@ def _maskeleri_hazirla(calisma: Path, model: Path, yogun: Path) -> bool:
     return True
 
 
-def _desteksizleri_sil(mesh_yolu: Path, bulut_yolu: Path) -> None:
+def _desteksizleri_sil(mesh_yolu: Path, bulut_yolu: Path, yukari: np.ndarray | None = None) -> None:
     """Graph cut kapalı bir hacim arar ve saksının ağzı gibi açıklıkları uydurma üçgenlerle kapatır.
-    Merkezi, en yakın yoğun noktaya bulut köşegeninin DESTEK_ORANI katından uzak üçgenler silinir."""
+    Merkezi, en yakın yoğun noktaya bulut köşegeninin DESTEK_ORANI katından uzak üçgenler silinir.
+    yukari verilirse yalnızca yatay olanlar (kapaklar) silinir; dik yan yüzeylere dokunulmaz."""
     import open3d as o3d
     from scipy.spatial import cKDTree
     mesh = o3d.io.read_triangle_mesh(str(mesh_yolu))
@@ -164,10 +177,116 @@ def _desteksizleri_sil(mesh_yolu: Path, bulut_yolu: Path) -> None:
     alt, ust = np.percentile(P, [1, 99], axis=0)
     merkez = np.asarray(mesh.vertices)[np.asarray(mesh.triangles)].mean(axis=1)
     uzak = cKDTree(P).query(merkez, workers=-1)[0] > DESTEK_ORANI * np.linalg.norm(ust - alt)
+    if yukari is not None:
+        mesh.compute_triangle_normals()
+        n = np.asarray(mesh.triangle_normals)
+        u = yukari / max(np.linalg.norm(yukari), 1e-12)
+        uzak &= np.abs(n @ u) > np.cos(np.radians(KAPAK_ACISI))
     if uzak.any() and not uzak.all():
         mesh.remove_triangles_by_mask(uzak)
         mesh.remove_unreferenced_vertices()
         o3d.io.write_triangle_mesh(str(mesh_yolu), mesh)
+
+
+def _parcalari_temizle(mesh_yolu: Path) -> None:
+    """Havada kopuk küçük parçaları siler: alanı ana parçanın PARCA_ORANI katından küçük olanlar."""
+    import open3d as o3d
+    mesh = o3d.io.read_triangle_mesh(str(mesh_yolu))
+    kume, _, alan = mesh.cluster_connected_triangles()
+    kume, alan = np.asarray(kume), np.asarray(alan)
+    if len(alan) < 2:
+        return
+    mesh.remove_triangles_by_mask(alan[kume] < PARCA_ORANI * alan.max())
+    mesh.remove_unreferenced_vertices()
+    o3d.io.write_triangle_mesh(str(mesh_yolu), mesh)
+
+
+def _sinir_halkalari(F: np.ndarray) -> list[list[int]]:
+    """Tek yüze ait (sınır) kenarlardan, yüz yönünde dolaşılan kapalı halkalar. Dallanan (manifold
+    olmayan) halkalar atlanır."""
+    k = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    anahtar = np.sort(k, axis=1)
+    _, ters, say = np.unique(anahtar, axis=0, return_inverse=True, return_counts=True)
+    sinir = k[say[ters.reshape(-1)] == 1]
+    sonraki: dict[int, list[int]] = {}
+    for a, b in sinir:
+        sonraki.setdefault(int(a), []).append(int(b))
+    halkalar, gorulen = [], set()
+    for bas in list(sonraki):
+        if bas in gorulen or len(sonraki[bas]) != 1:
+            continue
+        halka, v = [], bas
+        while v not in gorulen and len(sonraki.get(v, [])) == 1:
+            gorulen.add(v)
+            halka.append(v)
+            v = sonraki[v][0]
+        if v == bas and len(halka) >= 3:
+            halkalar.append(halka)
+    return halkalar
+
+
+def _kucuk_delikleri_doldur(mesh_yolu: Path) -> None:
+    """Yarıçapı köşegenin DELIK_ORANI katından küçük delikleri, halkayı ağırlık merkezine bağlayan
+    üçgenlerle kapatır; büyük açıklıklar (saksı ağzı, ayakkabı ağzı, taban) kalır."""
+    import open3d as o3d
+    mesh = o3d.io.read_triangle_mesh(str(mesh_yolu))
+    V, F = np.asarray(mesh.vertices), np.asarray(mesh.triangles)
+    sinir = DELIK_ORANI * float(np.linalg.norm(V.max(0) - V.min(0)))
+    yeni_v, yeni_f = [V], [F]
+    n = len(V)
+    for halka in _sinir_halkalari(F):
+        P = V[halka]
+        merkez = P.mean(axis=0)
+        if np.linalg.norm(P - merkez, axis=1).max() > sinir:
+            continue
+        yeni_v.append(merkez[None])
+        yeni_f.append(np.array([[halka[(i + 1) % len(halka)], halka[i], n] for i in range(len(halka))]))
+        n += 1
+    if len(yeni_v) > 1:
+        mesh.vertices = o3d.utility.Vector3dVector(np.concatenate(yeni_v))
+        mesh.triangles = o3d.utility.Vector3iVector(np.concatenate(yeni_f).astype(np.int32))
+        o3d.io.write_triangle_mesh(str(mesh_yolu), mesh)
+
+
+def yuzey_kalitesi(glb_yolu: str | Path) -> dict:
+    """Bitmiş GLB için basit yüzey ölçütleri ve kapı kararı.
+    yaprak: ana parçadan kopuk, alanı ana parçanın PARCA_ORANI katından büyük ama YASSI parça sayısı
+            (yayılımların en küçüğü / en büyüğü < KAPI_YASSI). Havada kopuk abajur parçası böyledir;
+            sette ayrı duran sepetler ya da ince çubukla bağlı abajur gibi gerçek parçalar hacimlidir.
+    kopuk:  ana parça dışındaki parçaların alan payı (bilgi için; setlerde doğal olarak yüksek).
+    delik:  toplam açık kenar uzunluğu / sqrt(yüzey alanı) (ölçekten bağımsız; ağız ve taban dahil).
+    dokusuz: hiçbir fotoğrafın dokulamadığı (BOS_RENK) üçgenlerin alan payı."""
+    import open3d as o3d
+    import trimesh
+    g = trimesh.load(glb_yolu, force="mesh", process=False)
+    uv, resim = g.visual.uv, np.asarray(g.visual.material.baseColorTexture.convert("RGB"))
+    h, w = resim.shape[:2]
+    orta = uv[g.faces].mean(axis=1)
+    renk = resim[np.clip(((1 - orta[:, 1]) * h).astype(int), 0, h - 1),
+                 np.clip((orta[:, 0] * w).astype(int), 0, w - 1)].astype(int)
+    bos = np.array([(BOS_RENK >> 16) & 255, (BOS_RENK >> 8) & 255, BOS_RENK & 255])
+    alanlar = g.area_faces
+    dokusuz = float(alanlar[(np.abs(renk - bos) <= 2).all(axis=1)].sum() / alanlar.sum())
+    m = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(g.vertices), o3d.utility.Vector3iVector(g.faces))
+    m.merge_close_vertices(1e-7)   # GLB'de köşeler UV dikişlerinde bölünür; konumca birleştir
+    V, F = np.asarray(m.vertices), np.asarray(m.triangles)
+    kume, _, parca = m.cluster_connected_triangles()
+    kume, parca = np.asarray(kume), np.asarray(parca)
+    ana = int(parca.argmax())
+    yaprak = 0
+    for i in np.flatnonzero(parca >= PARCA_ORANI * parca[ana]):
+        if i == ana:
+            continue
+        P = V[np.unique(F[kume == i])]
+        e = np.linalg.svd(P - P.mean(axis=0), compute_uv=False)
+        yaprak += int(e.min() / max(e.max(), 1e-12) < KAPI_YASSI)
+    k = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    u, say = np.unique(k, axis=0, return_counts=True)
+    acik = u[say == 1]
+    delik = float(np.linalg.norm(V[acik[:, 0]] - V[acik[:, 1]], axis=1).sum() / np.sqrt(parca.sum()))
+    return {"yaprak": yaprak, "delik": round(delik, 2), "dokusuz": round(dokusuz, 5),
+            "kopuk": round(float(1 - parca[ana] / parca.sum()), 4), "parca": int(len(parca)),
+            "gecti": yaprak == 0 and delik <= KAPI_DELIK and dokusuz <= KAPI_DOKUSUZ}
 
 
 def _kutuya_kirp(mesh_yolu: Path, noktalar: np.ndarray, renkler: np.ndarray) -> None:
@@ -243,6 +362,7 @@ def olustur(calisma: str | Path, cikti: str | Path, ilerleme: Callable[[str], No
         raise RuntimeError("COLMAP modeli bulunamadı; önce SfM adımı çalışmalı.")
     shutil.rmtree(yogun, ignore_errors=True)
     rec = pycolmap.Reconstruction(model)
+    yukari = np.mean([-im.cam_from_world().matrix()[1, :3] for im in rec.images.values()], axis=0)
 
     def asama(ad: str, ileti: str, is_: Callable[[], object], ply: str | None = None, oge: str = "vertex"):
         ilerleme(ileti)
@@ -278,7 +398,9 @@ def olustur(calisma: str | Path, cikti: str | Path, ilerleme: Callable[[str], No
     def yuzey() -> None:
         _kos("ReconstructMesh", yogun, "-i", "yogun.mvs", "-p", "yogun.ply", "-o", "yuzey.ply",
              "--target-face-num", en_cok_yuz, *ortak)
-        _desteksizleri_sil(yogun / "yuzey.ply", yogun / "yogun.ply")
+        _desteksizleri_sil(yogun / "yuzey.ply", yogun / "yogun.ply", yukari)
+        _parcalari_temizle(yogun / "yuzey.ply")
+        _kucuk_delikleri_doldur(yogun / "yuzey.ply")
         if not maskeli:
             P = np.array([p.xyz for p in rec.points3D.values()])
             C = np.array([p.color for p in rec.points3D.values()], np.uint8)
@@ -296,7 +418,6 @@ def olustur(calisma: str | Path, cikti: str | Path, ilerleme: Callable[[str], No
         _kos("TextureMesh", yogun, "-i", "yogun.mvs", "-m", mesh, "-o", "dokulu.glb", "--export-type", "glb",
              "--max-texture-size", EN_COK_DOKU, "--empty-color", BOS_RENK,
              "--global-seam-leveling", 0, "--local-seam-leveling", 0, *maske_arg, *ortak)
-        yukari = np.mean([-im.cam_from_world().matrix()[1, :3] for im in rec.images.values()], axis=0)
         return _glb_duzenle(yogun / "dokulu.glb", Path(cikti), yukari, en_cok_mb)
 
     sonuc.sayilar.update(asama("doku", "Doku kaplanıyor", doku))

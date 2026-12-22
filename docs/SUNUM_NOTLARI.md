@@ -300,7 +300,18 @@ $$ E(\ell) = \sum_{h} D_h(\ell_h) + \sum_{(h,k)} W_{hk}\,[\ell_h \ne \ell_k] $$
 
 4. İçeri ve dışarı hücreler arasındaki üçgenler yüzeydir. Sonra yüzey düzleştirilir ve en çok 200 bin üçgene indirilir.
 
-**Bizim eklediğimiz adım:** Graph cut kapalı bir hacim aradığı için terrazzo saksının ağzını ve altını, orada hiç nokta yokken uydurma bir kapakla örttü. Yoğun buluttan uzak üçgenleri (bulut köşegeninin %1,5'i) siliyoruz.
+**Bizim eklediğimiz adım:** Graph cut kapalı bir hacim aradığı için terrazzo saksının ağzını ve altını, orada hiç nokta yokken uydurma bir kapakla örttü. Yoğun buluttan uzak (bulut köşegeninin %1,5'i) **ve yatay** üçgenleri siliyoruz.
+
+**Hata ve düzeltme (yüzey delikleri):** İlk sürüm uzak üçgenlerin yönüne bakmıyordu. Siyah botun dokusuz yan yüzünde yoğun nokta az olduğundan graph cut orayı birkaç büyük üçgenle kapatmıştı; filtre bunları da sildi ve yan yüzde delikler açıldı. Ölçüm (kayıtlı pozlarla yeniden üretip filtre öncesi ve sonrası karşılaştırarak): hikerfish botunda filtre 199 üçgen sildi; bunlar alanın %9,8'i, 149'u dikey, açık kenar 64'ten 311'e çıktı. Newmarket botundaki "beyaz lekeler" de dokusuz üçgen değil (yalnızca 14 üçgen), aynı deliklerdi. Düzeltme:
+- Yalnızca normali yukarıyla 30°'den küçük açı yapan (yatay) uzak üçgenler silinir; saksı ağzının kapağı yine silinir.
+- Alanı ana parçanın %5'inden küçük kopuk parçalar silinir.
+- Yarıçapı köşegenin %2'sinden küçük delikler, halkayı ağırlık merkezine bağlayan üçgenlerle kapatılır (Open3D'nin `fill_holes`'u bu yüzeylerde 10¹² mertebesinde bozuk köşe üretti).
+
+**Yüzey kalite kapısı:** Model şu üçünü sağlamazsa galeride gösterilmez: (1) ana parçadan kopuk, yassı (yayılım oranı < 0,3) parça yok, (2) açık kenar uzunluğu / √alan ≤ 8, (3) dokusuz alan ≤ %1. Kopuk parçanın **büyüklüğüne** değil **biçimine** bakıyoruz: ilk denemede büyüklüğe bakan kapı, ince çubukla bağlı abajuru ve üç ayrı sepetten oluşan seti de eledi. Bozuk lambanın havadaki abajur parçası yassıdır (0,13 ve 0,03), gerçek parçalar hacimlidir (0,58-0,80). Açık kenar eşiğinin payı dardır: delikli eski modeller 8,4-11,7, iyi modeller en çok 7,2.
+
+**Değiştirilemeyen sınır:** Beyaz abajurlu lambada (43b343f1) abajur, beyaz zemin maskesiyle birlikte fotoğraflardan silinmiş; yüzey adımı olmayan veriyi geri getiremez. Kapı bu modeli eler.
+
+**Söylenecek:** "Delikleri yüzeyin kendisi değil, bizim temizlik filtremiz açıyordu. Önce ölçtük, sonra filtreye yön koşulu ekledik ve her modeli kayıtlı kamera pozlarıyla yeniden ürettik; yeni model yalnızca ölçütlerde daha iyiyse eskisinin yerine geçti."
 
 **Söylenecek:** "Kamera bir noktayı görebildiyse arada bir şey yoktur. Bütün kameraların bu 'burası boş' oylarını toplayıp boşluk ile ürünü ayıran en ucuz sınırı kesiyoruz; o sınır ürünün yüzeyi."
 
@@ -339,3 +350,27 @@ RefineMesh varsayılan olarak kapalıdır. Beton saksıda 95 s sürdü ve yüzey
 **Söylenecek:** "Model yalnızca kameranın gördüğünü bilir. Altı boş, çünkü altını hiç fotoğraflamadık."
 
 **Demo:** "Kayıtlı sonuç" ekranı dokulu modeli hesaplama yapmadan ve internetsiz açar. Canlı hesaplamayı sunum sırasında baştan sona beklemeyin.
+
+## 19. Ayakkabılar: taranmış modelden sentetik görüntü – `scripts/10_gso_render.py`, `src/dogruluk.py`
+
+**Neden?** ABO'da 360° çekimi olan hiç ayakkabı yok. Google Scanned Objects (GSO, Google Research, CC BY 4.0) gerçek ürünlerin dokulu 3B taramalarını içerir. Bu taramalardan fotoğraf yerine **görüntü üretiyoruz**.
+
+**Yöntem**
+
+1. **Render (Blender, arayüzsüz):** Ayakkabının çevresinde iki yükseklikte (20° ve 45°) 18'er kare, toplam 36 görüntü alıyoruz (1024 px, 50 mm). Arka planı saydam render edip beyaz zemine bindiriyoruz. Böylece zemin tam beyaz kalıyor, maske galeriyle aynı şekilde çıkıyor.
+2. **Gerçek pozlar:** Her kare için dünyadan kameraya R, t ve K kaydediliyor. Blender kamerası −Z'ye bakar, yukarısı +Y; OpenCV kamerası +Z'ye bakar, aşağısı +Y. Bu yüzden `R_cv = diag(1, −1, −1) · R_blender`. Doğrulama: taranmış mesh bu pozlarla izdüşürüldüğünde noktaların %99,7–100'ü ayakkabının üstüne düşüyor.
+3. **Bildiğimiz hat:** COLMAP SfM ve OpenMVS dokulu model, galeriyle aynı ayarlar. Tek fark: iki halka olduğu için sıralı eşleştirme yerine bütün çiftler eşleştiriliyor. Odak uzaklığı verilmiyor, SfM kendisi buluyor (gerçek fotoğrafta EXIF'siz durumla aynı).
+4. **Kapı:** Kameraların en az %90'ı yerleşmeli ve açı hatası 1°'den küçük olmalı. Açı hatası, her kamera çifti için tahmin edilen göreli dönme ile **render'ın gerçek** göreli dönmesi arasındaki farkın ortalaması.
+5. **Yüzey doğruluğu:** Ölçek belirsiz olduğu için önce benzerlik dönüşümü (s, R, t) bulunuyor:
+   - Başlangıç **Umeyama**: iki taraftaki kamera merkezleri eşleşik nokta kümesidir. Kovaryansın SVD'si R'yi, varyans oranı s'yi verir.
+   - Sonra **ölçekli ICP**: en yakın nokta eşleri, en uzak %10 atılır, Umeyama yinelenir.
+   - Uzaklık iki yönde ölçülüyor ve ürünün köşegenine oranlanıyor: **doğruluk** (bizim yüzeyden gerçeğe) ve **tamlık** (gerçekten bizim yüzeye). Ortalama ve %90'lık değer veriliyor.
+   - Ölçüm tabanı: aynı yüzeyi iki kez örneklemek yaklaşık %0,2 verir, bunun altı ölçülemez.
+
+**Ayrım (önemli):** Bu görüntüler **fotoğraf değildir**. Işık tekdüze; bulanıklık, gürültü, pozlama farkı ve yansıma yok; kamera kusursuz bir yörüngede. Bu yüzden:
+
+- Ayakkabılar galeride kendi kategorisinde ve kartlarında **"Sentetik görüntü (taranmış modelden render)"** etiketiyle durur.
+- Sonuçları ABO ürünleriyle aynı tabloda karşılaştırmıyoruz. Gerçek fotoğrafta sonuç bundan kötü olabilir; buradaki değerler hattın **üst sınırını** gösterir.
+- Kazancımız ise yalnızca burada mümkün olan bir ölçüm: gerçek geometri bilindiği için yüzeyin kaç milimetre saptığını söyleyebiliyoruz. ABO'da yalnızca kamera açılarını ölçebiliyoruz.
+
+**Söylenecek:** "Ayakkabı fotoğrafımız yoktu. Taranmış gerçek ayakkabılardan görüntü ürettik ve bunu açıkça etiketledik. Karşılığında, ürettiğimiz yüzeyin gerçek ayakkabıdan ne kadar saptığını ölçebildik."

@@ -22,8 +22,6 @@ def hazir_setler() -> dict[str, Path]:
     for bilgi in sorted((KOK / "data/abo").glob("*/info.json")):
         b = json.loads(bilgi.read_text(encoding="utf-8"))
         setler[f"{arayuz.KATEGORI_AD.get(b['product_type'], b['product_type'].title())} – {b['item_name'][:60]}"] = bilgi.parent
-    if (ornek := KOK / "data/sample/SceauxCastle/images").exists():
-        setler["Örnek sahne – Sceaux Şatosu (11 fotoğraf)"] = ornek
     return setler
 
 

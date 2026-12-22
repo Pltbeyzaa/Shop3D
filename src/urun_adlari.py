@@ -48,6 +48,13 @@ KISA_AD = {
     "03593e2d": "Gri kumaş sandalye",
     "2d7e021b": "Ahşap bar taburesi",
     "1e32e54f": "Gri bar taburesi",
+    # yedek adaylar (bir kategori tamamen elenirse; scripts/12_yedek_kuyruk.py)
+    "b4ab2408": "Hasır sepet seti",
+    "efb12a18": "Örgü desenli sepet seti",
+    "37465395": "Hasır oturaklı tabure",
+    "952a6aff": "Örgü oturaklı sandalye",
+    "638dc61b": "Ahşap sandalye",
+    "c0caa9e6": "Rattan lamba",
     # ayakkabı (GSO, sentetik görüntü)
     "cascadia8": "Mavi koşu ayakkabısı",
     "ghost6": "Pembe koşu ayakkabısı",
@@ -59,6 +66,7 @@ KISA_AD = {
 
 
 def kisa_ad(kimlik: str, yedek: str) -> str:
-    """kimlik: model dosya kökü (ör. planter_cc4b362e_36). Haritada yoksa yedek döner."""
+    """kimlik: model dosya kökü (ör. planter_cc4b362e_36, storage_box_1418df52_36). Haritada yoksa yedek döner.
+    Ürün kodu sondan ikinci parçadır; tür adı birden çok kelime olabilir (storage_box, stool_seating)."""
     parca = kimlik.split("_")
-    return KISA_AD.get(parca[1], yedek) if len(parca) >= 3 else yedek
+    return KISA_AD.get(parca[-2], yedek) if len(parca) >= 3 else yedek

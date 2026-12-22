@@ -31,7 +31,8 @@ from .geometry import Rekonstruksiyon
 KOK = Path(__file__).resolve().parent.parent
 KAYITLI, GALERI, ORNEK = KOK / "outputs/kayitli", KOK / "outputs/galeri", KOK / "outputs/ornek"
 KATEGORI_AD = {"PLANTER": "Saksı", "VASE": "Vazo", "PILLOW": "Yastık", "OTTOMAN": "Puf",
-               "LAMP": "Lamba", "STORAGE_BOX": "Saklama", "STOOL_SEATING": "Oturma", "ORNEK": "Örnek sahne"}
+               "LAMP": "Lamba", "STORAGE_BOX": "Saklama", "STOOL_SEATING": "Oturma", "SHOE": "Ayakkabı", "BASKET": "Sepet", "CHAIR": "Sandalye", "ORNEK": "Örnek sahne"}
+SENTETIK = "Sentetik görüntü (taranmış modelden render)"
 ADIMLAR = ["Kameralar", "Yoğun bulut", "Yüzey", "Doku"]
 
 
@@ -49,6 +50,15 @@ class Model:
     orijinal_ad: str = ""               # ABO'daki özgün ad
 
     @property
+    def sentetik(self) -> bool:
+        return bool(self.bilgi.get("sentetik"))
+
+    @property
+    def foto_kareleri(self) -> list[str]:
+        """Galeri fotoğraflarının (0-3.jpg) kayıttaki görüntü adları."""
+        return list(self.bilgi.get("foto_kareleri") or (AYAKKABI_FOTO_KARELERI if self.sentetik else FOTO_KARELERI))
+
+    @property
     def kategori_ad(self) -> str:
         return KATEGORI_AD.get(self.kategori, self.kategori.replace("_", " ").title())
 
@@ -60,6 +70,8 @@ def _model(glb: Path, ornek: bool = False) -> Model | None:
     if not olcum_yol.exists() or (not ornek and not npz.exists()):
         return None  # üretim yarıda: dosyaların hepsi yazılınca görünür
     olcum = json.loads(olcum_yol.read_text(encoding="utf-8"))
+    if olcum.get("yuzey_kalitesi", {}).get("gecti") is False:
+        return None  # yüzey kalite kapısını geçemedi (kopuk parça / delik / dokusuz; 13_yuzey_onar.py)
     bilgi = {}
     if npz.exists():
         bilgi = kayit.yukle(npz)[1]
@@ -69,7 +81,7 @@ def _model(glb: Path, ornek: bool = False) -> Model | None:
     kategori = "ORNEK" if ornek else bilgi.get("kategori") or kimlik.split("_")[0].upper()
     kucuk = next((p for p in (GALERI / f"{kimlik}.png", glb.with_suffix(".png")) if p.exists()), None)
     fotolar = sorted((GALERI / f"{kimlik}_fotolar").glob("*.jpg")) or sorted(glb.parent.glob(f"{kimlik}_fotolar/*.jpg"))
-    spin = None if ornek else bilgi.get("spin_id") or kimlik.split("_")[1]
+    spin = None if ornek or bilgi.get("sentetik") else bilgi.get("spin_id") or kimlik.split("_")[1]
     if not fotolar and spin:  # eski kayıtlar: fotoğraflar yerel veri klasöründen okunur
         klasor = next((KOK / "data/abo").glob(f"*_{spin}"), None)
         fotolar = [klasor / f"{a:02d}.jpg" for a in (0, 18, 36, 54)] if klasor else []
@@ -106,6 +118,8 @@ def goruntuleyici_html(veri: bytes, yukseklik: int) -> str:
 
 # Galeri fotoğrafları 0-3.jpg, ABO döner tablasının 0°, 90°, 180°, 270° kareleridir (09_galeri_uret.py)
 FOTO_KARELERI = ("00.jpg", "18.jpg", "36.jpg", "54.jpg")
+# Ayakkabı fotoğrafları 0-3.jpg: render kareleri yan, ön-yan, arka, üstten (11_gso_uret.py)
+AYAKKABI_FOTO_KARELERI = ("00.jpg", "05.jpg", "09.jpg", "23.jpg")
 
 
 def kamera_yorungeleri(rec: Rekonstruksiyon | None, kareler) -> list[str | None]:
