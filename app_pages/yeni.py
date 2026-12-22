@@ -10,6 +10,8 @@ import streamlit as st
 
 from src import arayuz, mvs_openmvs, preprocessing as pre, sfm_colmap, sfm_opencv
 
+AZ_FOTO = 20  # bunun altında uyarı gösterilir; işlem engellenmez (05 deneyleri: 9-18 fotoğrafta başarı düşük)
+
 KOK = arayuz.KOK
 COLMAP, OPENCV = "COLMAP (dokulu model)", "Kendi OpenCV hattımız (yalnızca nokta bulutu)"
 gunluk = logging.getLogger("shop3d")
@@ -61,6 +63,10 @@ with st.expander("Gelişmiş ayarlar", icon=":material/tune:"):
     sirali = st.checkbox("Fotoğraflar tam tur boyunca sırayla çekildi", value=abo, key=f"sirali_{abo}",
                          help="Yalnızca komşu kareler eşleştirilir; daha hızlı ve tekrarlı desende daha güvenlidir. "
                               "Dosya adları çekim sırasında olmalıdır.")
+
+if 0 < len(adlar) < AZ_FOTO:
+    st.warning(f"{len(adlar)} fotoğraf seçildi. En az 20–25 fotoğraf önerilir: deneylerde 9 ya da 18 fotoğrafla "
+               "model çoğu zaman doğru kurulamadı. Yine de devam edebilirsiniz.", icon=":material/photo_camera:")
 
 if adlar:
     with st.expander(f"Önizleme ({len(adlar)} fotoğraf)", icon=":material/photo_library:"):
