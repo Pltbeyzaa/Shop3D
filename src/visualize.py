@@ -37,8 +37,8 @@ def model_html(glb: bytes, yukseklik: int = 620, arka: str = "#f4f5f7", golge: b
 <style>html,body{{margin:0;background:{arka}}}model-viewer{{width:100%;height:{yukseklik}px;--poster-color:transparent;
 --progress-bar-color:#6d28d9}}</style>
 <model-viewer alt="Ürünün döndürülebilir dokulu 3B modeli" src="data:model/gltf-binary;base64,{veri}"
- camera-controls auto-rotate auto-rotate-delay="1500" rotation-per-second="18deg" {golge_attr}
- environment-image="neutral" exposure="1" camera-orbit="30deg 70deg auto" min-camera-orbit="auto 0deg auto"
+ camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="18deg" {golge_attr}
+ environment-image="neutral" exposure="1" camera-orbit="35deg 70deg auto" min-camera-orbit="auto 0deg auto"
  max-camera-orbit="auto 180deg auto" interaction-prompt="none" touch-action="pan-y"></model-viewer>
 <script type="module">{MODEL_VIEWER.read_text(encoding="utf-8")}</script></html>"""
 

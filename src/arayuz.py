@@ -85,7 +85,8 @@ def ornekler() -> list[Model]:
 
 
 def bul(kimlik: str) -> Model | None:
-    return next((m for m in modeller() + ornekler() if m.kimlik == kimlik), None)
+    # Örnek sahne (SceauxCastle) arayüzde gösterilmiyor: yalnızca ön cephe kabuğu var, yandan kötü görünüyor.
+    return next((m for m in modeller() if m.kimlik == kimlik), None)
 
 
 @st.cache_data(max_entries=4, show_spinner=False)
@@ -114,6 +115,8 @@ CSS = """
   box-shadow: 0 4px 16px rgba(30, 27, 46, .06); }
 [data-testid="stMetric"] { background: #fff; border-radius: 18px; padding: .9rem 1.1rem;
   box-shadow: 0 4px 14px rgba(30, 27, 46, .06); border: 1px solid #ece9f5; }
+[data-testid="stMetricDelta"], [data-testid="stMetricDelta"] * { white-space: normal !important;
+  overflow: visible !important; text-overflow: clip !important; height: auto !important; }
 .stButton button[kind="primary"], .stDownloadButton button[kind="primary"] {
   background: linear-gradient(120deg, #4f46e5, #7c3aed); border: none; box-shadow: 0 6px 16px rgba(91, 33, 182, .3);
   transition: transform .15s ease, box-shadow .15s ease; }
@@ -169,6 +172,8 @@ def olcum_kartlari(kamera: str, aci: float | None, sure_s: float | None, yuz: in
     with st.grid(4, min_column_width=160, gap="medium"):
         st.metric("Kamera", kamera)
         st.metric("Açı hatası", f"{aci:.2f}°" if aci is not None else "—",
+                  delta=None if aci is not None else "Bu fotoğraflar için gerçek kamera açıları bilinmiyor",
+                  delta_color="off", delta_arrow="off",
                   help="Gerçek dönüş açılarına göre ortalama kamera hatası. Yalnızca açısı bilinen "
                        "(döner tablalı) çekimlerde ölçülebilir.")
         st.metric("Süre", _sure(sure_s), help="Kamera hesabı (SfM) ve dokulu model (MVS) toplamı.")

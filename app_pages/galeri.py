@@ -43,10 +43,3 @@ else:
     with st.grid("auto", min_column_width=240, gap="medium"):
         for m in gorunen:
             kart(m)
-
-if ornekler := arayuz.ornekler():
-    st.markdown("### Örnek sahne")
-    st.caption("Ürün değil, yöntemin büyük bir yapıda da çalıştığını gösteren açık veri seti (SceauxCastle, 11 fotoğraf).")
-    with st.grid("auto", min_column_width=240, gap="medium"):
-        for m in ornekler:
-            kart(m)
