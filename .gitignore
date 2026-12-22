@@ -6,6 +6,9 @@ __pycache__/
 # Veri: scripts/00_download_abo.py ve README'deki git clone komutuyla yeniden indirilir
 data/abo/
 data/sample/
+data/gso/
+data/gso_render/
+data/onarim/
 abo-listings.tar
 *.csv.gz
 *.json.gz
@@ -36,6 +39,7 @@ outputs/*
 !outputs/08_*.png
 !outputs/10_*.png
 !outputs/11_*.png
+!outputs/12_*.png
 !outputs/aday_kolaj.png
 !outputs/ornek/
 # Kayıtlı modeller ve galeri: yalnızca seçilen 10-12 model aşağıda tek tek açılır
@@ -52,6 +56,21 @@ outputs/kayitli/*
 !outputs/kayitli/pillow_0bc58ce2_36*
 !outputs/kayitli/pillow_08a4bdeb_36*
 !outputs/kayitli/ottoman_082d09e8_36*
+!outputs/kayitli/basket_b4ab2408_36*
+!outputs/kayitli/basket_efb12a18_36*
+!outputs/kayitli/chair_638dc61b_36*
+!outputs/kayitli/lamp_03bad7dd_36*
+!outputs/kayitli/lamp_43117345_36*
+!outputs/kayitli/ottoman_1a52d3ff_36*
+!outputs/kayitli/shoe_billfish_36*
+!outputs/kayitli/shoe_cascadia8_36*
+!outputs/kayitli/shoe_ghost6_36*
+!outputs/kayitli/shoe_hikerfish_36*
+!outputs/kayitli/shoe_navajo_36*
+!outputs/kayitli/shoe_newmarket_36*
+!outputs/kayitli/stool_seating_2d7e021b_36*
+!outputs/kayitli/storage_box_1418df52_36*
+!outputs/kayitli/storage_box_6016cb0c_36*
 !outputs/galeri/
 outputs/galeri/*
 !outputs/galeri/kategori_tablosu.md
@@ -76,6 +95,39 @@ outputs/galeri/*
 !outputs/galeri/pillow_08a4bdeb_36_fotolar/
 !outputs/galeri/ottoman_082d09e8_36.png
 !outputs/galeri/ottoman_082d09e8_36_fotolar/
+!outputs/galeri/basket_b4ab2408_36.png
+!outputs/galeri/basket_b4ab2408_36_fotolar/
+!outputs/galeri/basket_efb12a18_36.png
+!outputs/galeri/basket_efb12a18_36_fotolar/
+!outputs/galeri/chair_638dc61b_36.png
+!outputs/galeri/chair_638dc61b_36_fotolar/
+!outputs/galeri/lamp_03bad7dd_36.png
+!outputs/galeri/lamp_03bad7dd_36_fotolar/
+!outputs/galeri/lamp_43117345_36.png
+!outputs/galeri/lamp_43117345_36_fotolar/
+!outputs/galeri/ottoman_1a52d3ff_36.png
+!outputs/galeri/ottoman_1a52d3ff_36_fotolar/
+!outputs/galeri/shoe_billfish_36.png
+!outputs/galeri/shoe_billfish_36_fotolar/
+!outputs/galeri/shoe_cascadia8_36.png
+!outputs/galeri/shoe_cascadia8_36_fotolar/
+!outputs/galeri/shoe_ghost6_36.png
+!outputs/galeri/shoe_ghost6_36_fotolar/
+!outputs/galeri/shoe_hikerfish_36.png
+!outputs/galeri/shoe_hikerfish_36_fotolar/
+!outputs/galeri/shoe_navajo_36.png
+!outputs/galeri/shoe_navajo_36_fotolar/
+!outputs/galeri/shoe_newmarket_36.png
+!outputs/galeri/shoe_newmarket_36_fotolar/
+!outputs/galeri/stool_seating_2d7e021b_36.png
+!outputs/galeri/stool_seating_2d7e021b_36_fotolar/
+!outputs/galeri/storage_box_1418df52_36.png
+!outputs/galeri/storage_box_1418df52_36_fotolar/
+!outputs/galeri/storage_box_6016cb0c_36.png
+!outputs/galeri/storage_box_6016cb0c_36_fotolar/
+!outputs/galeri/ayakkabi_sonuclar.md
+!outputs/galeri/yedek_adaylar.json
+!outputs/galeri/yuzey_onarim.md
 
 # Yerel ayar ve gizli bilgiler
 .env
@@ -87,3 +139,5 @@ Thumbs.db
 
 # OpenMVS ikili dosyaları: README'deki adımla indirilir
 tools/openmvs/
+tools/blender*/
+tools/_indir/

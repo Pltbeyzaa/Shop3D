@@ -1,0 +1,24 @@
+{
+  "sureler": {
+    "hazirlik": 1.4,
+    "yogun": 77.3,
+    "yuzey": 17.8,
+    "doku": 18.8
+  },
+  "toplam_s": 115.3,
+  "yogun_nokta": 167571,
+  "yuzey_yuz": 119775,
+  "yuz": 119775,
+  "doku_px": 2048,
+  "doku_sayisi": 1,
+  "glb_bayt": 3732232,
+  "jpeg_kalitesi": 92,
+  "yuzey_kalitesi": {
+    "yaprak": 0,
+    "delik": 6.24,
+    "dokusuz": 4e-05,
+    "kopuk": 0.4261,
+    "parca": 4,
+    "gecti": true
+  }
+}

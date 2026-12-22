@@ -1,0 +1,25 @@
+{
+  "sureler": {
+    "hazirlik": 2.0,
+    "yogun": 162.0,
+    "yuzey": 29.0,
+    "doku": 21.4
+  },
+  "toplam_s": 214.4,
+  "yogun_nokta": 344917,
+  "yuzey_yuz": 119962,
+  "yuz": 119962,
+  "doku_px": 2048,
+  "doku_sayisi": 2,
+  "glb_bayt": 3923172,
+  "jpeg_kalitesi": 92,
+  "onarim": "kayıtlı pozlarla MVS yeniden (13_yuzey_onar.py)",
+  "yuzey_kalitesi": {
+    "yaprak": 0,
+    "delik": 2.86,
+    "dokusuz": 0.0,
+    "kopuk": 0.0001,
+    "parca": 13,
+    "gecti": true
+  }
+}

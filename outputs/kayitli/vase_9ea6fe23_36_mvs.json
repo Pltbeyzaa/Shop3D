@@ -12,5 +12,13 @@
   "doku_px": 2048,
   "doku_sayisi": 1,
   "glb_bayt": 3136716,
-  "jpeg_kalitesi": 92
+  "jpeg_kalitesi": 92,
+  "yuzey_kalitesi": {
+    "yaprak": 0,
+    "delik": 2.55,
+    "dokusuz": 0.00936,
+    "kopuk": 0.0008,
+    "parca": 2,
+    "gecti": true
+  }
 }

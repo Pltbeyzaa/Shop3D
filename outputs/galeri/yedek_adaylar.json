@@ -1,0 +1,50 @@
+[
+ {
+  "spin_id": "b4ab2408",
+  "product_type": "BASKET",
+  "abo_product_type": "HOME",
+  "item_name": "Amazon Brand – Rivet Modern Braided Stripe Round Basket Set - Set of 3, Natural",
+  "hazir": false,
+  "yedek": true
+ },
+ {
+  "spin_id": "efb12a18",
+  "product_type": "BASKET",
+  "abo_product_type": "HOME",
+  "item_name": "Amazon Brand – Rivet Modern Geometric Handwoven Round Basket Set - Set of 3, White / Black",
+  "hazir": false,
+  "yedek": true
+ },
+ {
+  "spin_id": "37465395",
+  "product_type": "STOOL_SEATING",
+  "abo_product_type": "STOOL_SEATING",
+  "item_name": "Amazon Brand – Stone & Beam Seagrass-Woven Barstool, 30\"H, Brown",
+  "hazir": false,
+  "yedek": true
+ },
+ {
+  "spin_id": "952a6aff",
+  "product_type": "CHAIR",
+  "abo_product_type": "CHAIR",
+  "item_name": "Stone & Beam Scarlett Wood-Framed Modern Woven Dining Chair, 32\" H, Set of 2, Brown",
+  "hazir": false,
+  "yedek": true
+ },
+ {
+  "spin_id": "638dc61b",
+  "product_type": "CHAIR",
+  "abo_product_type": "CHAIR",
+  "item_name": "Stone & Beam Hughes Casual Wood Dining Room Kitchen Chairs, Beige, Set of 2",
+  "hazir": false,
+  "yedek": true
+ },
+ {
+  "spin_id": "c0caa9e6",
+  "product_type": "LAMP",
+  "abo_product_type": "LAMP",
+  "item_name": "Amazon Brand – Stone & Beam Contemporary Rattan Table Lamp, LED Bulb Included, 22\"H, Natural Tan",
+  "hazir": false,
+  "yedek": true
+ }
+]

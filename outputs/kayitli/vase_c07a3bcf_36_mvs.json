@@ -1,16 +1,25 @@
 {
   "sureler": {
-    "hazirlik": 1.6,
-    "yogun": 222.9,
-    "yuzey": 146.8,
-    "doku": 46.0
+    "hazirlik": 1.3,
+    "yogun": 87.6,
+    "yuzey": 37.5,
+    "doku": 22.3
   },
-  "toplam_s": 417.3,
-  "yogun_nokta": 227406,
-  "yuzey_yuz": 119957,
-  "yuz": 119957,
+  "toplam_s": 148.7,
+  "yogun_nokta": 234279,
+  "yuzey_yuz": 119975,
+  "yuz": 119975,
   "doku_px": 2048,
   "doku_sayisi": 1,
-  "glb_bayt": 3281168,
-  "jpeg_kalitesi": 92
+  "glb_bayt": 3305952,
+  "jpeg_kalitesi": 92,
+  "onarim": "kayıtlı pozlarla MVS yeniden (13_yuzey_onar.py)",
+  "yuzey_kalitesi": {
+    "yaprak": 0,
+    "delik": 2.23,
+    "dokusuz": 0.00041,
+    "kopuk": 0.0,
+    "parca": 1,
+    "gecti": true
+  }
 }
