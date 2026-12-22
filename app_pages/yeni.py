@@ -131,6 +131,7 @@ def calistir() -> None:
                  "sure": sum(rec.sureler.values()), "glb": None}
         sec = [round(i * len(kaynaklar) / 4) for i in range(4)] if len(kaynaklar) >= 4 else range(len(kaynaklar))
         sonuc["fotolar"] = [k.read_bytes() if isinstance(k, Path) else k.getvalue() for k in (kaynaklar[i] for i in sec)]
+        sonuc["kareler"] = [adlar[i] for i in sec]
         if yontem == COLMAP:
             if not mvs_openmvs.kurulu():
                 st.session_state.yeni_hata = "OpenMVS kurulu değil; yalnızca nokta bulutu üretildi. README'deki kurulum adımına bakın."
@@ -157,6 +158,6 @@ if sonuc := st.session_state.get("yeni_sonuc"):
     gosterge.html(arayuz.adim_html(4 if sonuc["glb"] else 1, bitti=bool(sonuc["glb"]), hata=not sonuc["glb"]))
     if sonuc["glb"]:
         arayuz.model_gorunumu(sonuc["glb"], sonuc["fotolar"], sonuc["kamera"], sonuc["aci"], sonuc["sure"],
-                              sonuc.get("yuz"), sonuc["rec"], "yeni", "shop3d_model.glb")
+                              sonuc.get("yuz"), sonuc["rec"], "yeni", "shop3d_model.glb", kareler=sonuc.get("kareler"))
     else:
         arayuz.teknik_gorunum(sonuc["rec"], "yeni")

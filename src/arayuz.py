@@ -6,6 +6,7 @@ NE YAPAR?
     Galeri, model ve yeni model sayfalarının ortak kullandığı parçalar: kayıtlı modellerin
     listesi, tema CSS'i, başlık bandı, adım göstergesi, model görünümü (3B görüntüleyici,
     fotoğraflar, ölçüm kartları, GLB indirme) ve nokta bulutu için teknik görünüm.
+    Fotoğraf <-> Model: bir fotoğrafa tıklanınca görüntüleyici o fotoğrafın kamera açısına döner.
 
 NEDEN CSS?
     Renk, yazı tipi ve köşeler .streamlit/config.toml'dadır. CSS yalnızca temanın veremediği
@@ -15,6 +16,8 @@ NEDEN CSS?
 """
 from __future__ import annotations
 
+import base64
+import io
 import json
 import tempfile
 from dataclasses import dataclass, field
@@ -99,6 +102,101 @@ def glb_oku(yol: str, _degisim: float) -> bytes:
 @st.cache_data(max_entries=4, show_spinner=False)
 def goruntuleyici_html(veri: bytes, yukseklik: int) -> str:
     return visualize.model_html(veri, yukseklik, arka="#ffffff")
+
+
+# Galeri fotoğrafları 0-3.jpg, ABO döner tablasının 0°, 90°, 180°, 270° kareleridir (09_galeri_uret.py)
+FOTO_KARELERI = ("00.jpg", "18.jpg", "36.jpg", "54.jpg")
+
+
+def kamera_yorungeleri(rec: Rekonstruksiyon | None, kareler) -> list[str | None]:
+    """Her fotoğraf için model-viewer camera-orbit değeri ("θ φ auto"), kayıtlı kamera pozlarından.
+    GLB, mvs_openmvs._glb_duzenle'de kameraların ortalama yukarı yönü +y olacak biçimde döndürülüp
+    kutusunun ortasına taşınmıştır; aynı dönme burada kamera merkezlerine uygulanır. Kutunun ortası
+    seyrek buluttan (%1-%99 aralığı) kestirilir. model-viewer'da kamera = (r sinφ sinθ, r cosφ, r sinφ cosθ).
+    Pozu olmayan fotoğraf için None."""
+    if rec is None or not kareler or len(rec.pozlar) < 2 or len(rec.noktalar) < 10:
+        return [None] * len(kareler or [])
+    import numpy as np
+    import trimesh
+    yukari = np.mean([-R[1, :3] for R, _ in rec.pozlar.values()], axis=0)
+    D = trimesh.geometry.align_vectors(yukari / max(np.linalg.norm(yukari), 1e-12), [0.0, 1.0, 0.0])[:3, :3]
+    p = np.asarray(rec.noktalar) @ D.T
+    merkez = (np.percentile(p, 1, axis=0) + np.percentile(p, 99, axis=0)) / 2
+    sonuc = []
+    for ad in kareler:
+        if ad not in rec.pozlar:
+            sonuc.append(None)
+            continue
+        R, t = rec.pozlar[ad]
+        d = D @ (-np.asarray(R).T @ np.asarray(t).reshape(3)) - merkez
+        r = float(np.linalg.norm(d))
+        if r < 1e-9:
+            sonuc.append(None)
+            continue
+        teta, fi = np.degrees(np.arctan2(d[0], d[2])), np.degrees(np.arccos(np.clip(d[1] / r, -1, 1)))
+        sonuc.append(f"{teta:.1f}deg {fi:.1f}deg auto")
+    return sonuc
+
+
+def _kucuk_jpeg(foto, kenar: int = 360) -> str:
+    from PIL import Image
+    g = Image.open(foto if isinstance(foto, Path) else io.BytesIO(foto)).convert("RGB")
+    g.thumbnail((kenar, kenar))
+    tampon = io.BytesIO()
+    g.save(tampon, "JPEG", quality=85)
+    return base64.b64encode(tampon.getvalue()).decode()
+
+
+@st.cache_data(max_entries=4, show_spinner=False)
+def karsilastirma_html(veri: bytes, fotolar: tuple, yorungeler: tuple, yukseklik: int) -> str:
+    """Görüntüleyici + tıklanabilir fotoğraflar tek sayfada (Streamlit görselleri iframe'e ulaşamaz)."""
+    dugmeler = "".join(
+        f'<button class="foto" type="button" data-orbit="{o}" aria-pressed="false" '
+        f'aria-label="Fotoğraf {i + 1}: modeli bu fotoğrafın açısına döndür">'
+        f'<img src="data:image/jpeg;base64,{_kucuk_jpeg(f)}" alt=""></button>'
+        if o else
+        f'<button class="foto" type="button" disabled title="Bu fotoğrafın kamerası yerleşmedi">'
+        f'<img src="data:image/jpeg;base64,{_kucuk_jpeg(f)}" alt="Fotoğraf {i + 1}"></button>'
+        for i, (f, o) in enumerate(zip(fotolar, yorungeler)))
+    sayfa = visualize.model_html(veri, yukseklik, arka="#ffffff")
+    bas, son = sayfa.split("<model-viewer ", 1)
+    govde, betik = son.split("</model-viewer>", 1)
+    stil = f"""<style>
+body{{font-family:Inter,system-ui,sans-serif;color:#1e1b2e}}
+.duzen{{display:grid;grid-template-columns:minmax(0,3fr) minmax(180px,1fr);gap:28px;align-items:start}}
+.yan h4{{margin:4px 0 4px;font-size:15px;font-weight:600}} .yan p{{margin:0 0 12px;font-size:13px;color:#6b6780;line-height:1.4}}
+.fotolar{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+.foto{{padding:0;border:2px solid transparent;border-radius:12px;background:#f4f3f8;cursor:pointer;overflow:hidden;
+  aspect-ratio:1;transition:border-color .15s,transform .15s}}
+.foto img{{width:100%;height:100%;object-fit:cover;display:block}}
+.foto:hover:not(:disabled){{transform:translateY(-2px);border-color:#c4b5fd}}
+.foto:focus-visible{{outline:3px solid #6d28d9;outline-offset:2px}}
+.foto[aria-pressed=true]{{border-color:#6d28d9}} .foto:disabled{{cursor:not-allowed;opacity:.45}}
+#serbest{{margin-top:12px;width:100%;padding:8px 10px;border-radius:10px;border:1px solid #e4e1ee;background:#fff;
+  font:inherit;font-size:13px;color:#1e1b2e;cursor:pointer}} #serbest:hover{{border-color:#6d28d9;color:#6d28d9}}
+#serbest[hidden]{{display:none}}
+@media (max-width:640px){{.duzen{{grid-template-columns:1fr;gap:12px}} .fotolar{{grid-template-columns:repeat(4,1fr)}}
+  model-viewer{{height:{yukseklik - 170}px!important}}}}
+</style>"""
+    js = """<script>
+const mv = document.querySelector('model-viewer'), serbest = document.getElementById('serbest');
+const dugmeler = document.querySelectorAll('.foto[data-orbit]');
+dugmeler.forEach(b => b.addEventListener('click', () => {
+  mv.autoRotate = false; mv.resetTurntableRotation(0);
+  mv.cameraTarget = 'auto auto auto'; mv.cameraOrbit = b.dataset.orbit;
+  dugmeler.forEach(x => x.setAttribute('aria-pressed', x === b)); serbest.hidden = false;
+}));
+serbest.addEventListener('click', () => {
+  dugmeler.forEach(x => x.setAttribute('aria-pressed', false)); serbest.hidden = true;
+  mv.cameraOrbit = '35deg 70deg auto'; mv.autoRotate = true;
+});
+</script>"""
+    return (bas.replace("</style>", "</style>" + stil, 1) + '<div class="duzen"><model-viewer ' + govde
+            + '</model-viewer><div class="yan"><h4>Orijinal fotoğraflar</h4>'
+            '<p>Bir fotoğrafa tıklayın: model o fotoğrafın çekildiği açıya döner.</p>'
+            f'<div class="fotolar">{dugmeler}</div>'
+            '<button id="serbest" type="button" hidden>Kendiliğinden dönmeye devam et</button></div></div>'
+            + betik.replace("</html>", js + "</html>"))
 
 
 def galeri_aciklamasi(liste: list[Model]) -> str:
@@ -202,23 +300,34 @@ def olcum_kartlari(kamera: str, aci: float | None, sure_s: float | None, yuz: in
 
 
 def model_gorunumu(glb: bytes, fotolar: list, kamera: str, aci: float | None, sure_s: float | None,
-                   yuz: int | None, rec: Rekonstruksiyon | None, anahtar: str, dosya_adi: str) -> None:
-    """Büyük görüntüleyici + yanında fotoğraflar, altında ölçümler ve indirme; ikinci sekmede nokta bulutu."""
+                   yuz: int | None, rec: Rekonstruksiyon | None, anahtar: str, dosya_adi: str,
+                   kareler: list[str] | None = None) -> None:
+    """Büyük görüntüleyici + yanında fotoğraflar, altında ölçümler ve indirme; ikinci sekmede nokta bulutu.
+    kareler: her fotoğrafın kayıttaki görüntü adı. Verilirse ve pozlar varsa fotoğraflar görüntüleyiciyle
+    aynı sayfaya konur; birine tıklamak modeli o fotoğrafın açısına döndürür."""
     model_sekme, teknik = st.tabs([":material/view_in_ar: Model", ":material/scatter_plot: Teknik görünüm"])
     with model_sekme:
-        sol, sag = st.columns([3, 1], gap="large")
-        with sol, st.container(key=f"panel_{anahtar}_model"):
-            st.iframe(goruntuleyici_html(glb, 560), height=560, alt="Döndürülebilir dokulu 3B model")
-        with sag:
-            st.markdown("**Orijinal fotoğraflar**")
-            if fotolar:
-                with st.grid(2, min_column_width=100, gap="small"):
-                    for i, f in enumerate(fotolar[:4]):
-                        st.image(str(f) if isinstance(f, Path) else f, width="stretch",
-                                 alt=f"Ürünün orijinal fotoğrafı {i + 1}")
-            else:
-                st.caption("Fotoğraf yok.")
+        fotolar = list(fotolar)[:4]
+        yorungeler = kamera_yorungeleri(rec, list(kareler)[:len(fotolar)]) if fotolar and kareler else []
+        if any(yorungeler):
+            with st.container(key=f"panel_{anahtar}_model"):
+                st.iframe(karsilastirma_html(glb, tuple(fotolar), tuple(yorungeler), 560), height=560,
+                          alt="Döndürülebilir dokulu 3B model ve tıklanabilir orijinal fotoğraflar")
             st.caption("Sürükleyerek döndürün, tekerlekle yakınlaştırın.")
+        else:
+            sol, sag = st.columns([3, 1], gap="large")
+            with sol, st.container(key=f"panel_{anahtar}_model"):
+                st.iframe(goruntuleyici_html(glb, 560), height=560, alt="Döndürülebilir dokulu 3B model")
+            with sag:
+                st.markdown("**Orijinal fotoğraflar**")
+                if fotolar:
+                    with st.grid(2, min_column_width=100, gap="small"):
+                        for i, f in enumerate(fotolar):
+                            st.image(str(f) if isinstance(f, Path) else f, width="stretch",
+                                     alt=f"Ürünün orijinal fotoğrafı {i + 1}")
+                else:
+                    st.caption("Fotoğraf yok.")
+                st.caption("Sürükleyerek döndürün, tekerlekle yakınlaştırın.")
         olcum_kartlari(kamera, aci, sure_s, yuz)
         st.download_button("GLB dosyasını indir", glb, file_name=dosya_adi, mime="model/gltf-binary",
                            type="primary", icon=":material/download:", key=f"indir_{anahtar}")

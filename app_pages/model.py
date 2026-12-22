@@ -26,4 +26,5 @@ rec = kayit.yukle(model.npz)[0] if model.npz else None
 sure = sum(b.get("sureler", {}).values()) + model.olcum.get("toplam_s", 0) if b else model.olcum.get("toplam_s")
 kamera = f"{len(b['adlar'])}/{b['n_goruntu']}" if b else model.olcum.get("kamera", "—")
 arayuz.model_gorunumu(glb, model.fotolar, kamera, b.get("aci_hatasi") if b else None, sure,
-                      model.olcum.get("yuz"), rec, model.kimlik, f"{model.kimlik}.glb")
+                      model.olcum.get("yuz"), rec, model.kimlik, f"{model.kimlik}.glb",
+                      kareler=(b or {}).get("foto_kareleri") or list(arayuz.FOTO_KARELERI))
