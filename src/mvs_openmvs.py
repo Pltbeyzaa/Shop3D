@@ -182,8 +182,9 @@ def _kutuya_kirp(mesh_yolu: Path, noktalar: np.ndarray, renkler: np.ndarray) -> 
         o3d.io.write_triangle_mesh(str(mesh_yolu), kirpik)
 
 
-def _glb_duzenle(ham: Path, cikti: Path, yukari: np.ndarray) -> dict[str, int]:
-    """Modeli y yukarı çevirir, ortalar, dokuyu 2048 px'e indirir ve ışıksız malzemeyle yazar."""
+def _glb_duzenle(ham: Path, cikti: Path, yukari: np.ndarray, en_cok_mb: float = EN_COK_MB) -> dict[str, int]:
+    """Modeli y yukarı çevirir, ortalar, dokuyu 2048 px'e indirir ve ışıksız malzemeyle yazar.
+    Dosya en_cok_mb'yi aşarsa doku JPEG kalitesi 92 -> 82 -> 70 diye düşürülür."""
     import trimesh
     from PIL import Image
 
@@ -198,8 +199,8 @@ def _glb_duzenle(ham: Path, cikti: Path, yukari: np.ndarray) -> dict[str, int]:
     T[:3, 3] = -(alt + ust) / 2 * olcek
     sahne.apply_transform(T)
 
-    yuz, kenar = 0, 0
-    for g in sahne.geometry.values():
+    yuz, kenar, dokular = 0, 0, {}
+    for ad, g in sahne.geometry.items():
         yuz += len(g.faces)
         doku = getattr(g.visual.material, "baseColorTexture", None) or getattr(g.visual.material, "image", None)
         if doku is None:
@@ -207,10 +208,7 @@ def _glb_duzenle(ham: Path, cikti: Path, yukari: np.ndarray) -> dict[str, int]:
         doku = doku.convert("RGB")
         if max(doku.size) > EN_COK_DOKU:
             doku.thumbnail((EN_COK_DOKU, EN_COK_DOKU), Image.Resampling.LANCZOS)
-        tampon = io.BytesIO()
-        doku.save(tampon, "JPEG", quality=92)
-        g.visual.material = trimesh.visual.material.PBRMaterial(
-            baseColorTexture=Image.open(tampon), metallicFactor=0.0, roughnessFactor=1.0, doubleSided=True)
+        dokular[ad] = doku
         kenar = max(kenar, *doku.size)
 
     def isiksiz(agac: dict) -> None:
@@ -218,16 +216,26 @@ def _glb_duzenle(ham: Path, cikti: Path, yukari: np.ndarray) -> dict[str, int]:
         for m in agac.get("materials", []):
             m.setdefault("extensions", {})["KHR_materials_unlit"] = {}
 
+    for kalite in (92, 82, 70):
+        for ad, doku in dokular.items():
+            tampon = io.BytesIO()
+            doku.save(tampon, "JPEG", quality=kalite)
+            sahne.geometry[ad].visual.material = trimesh.visual.material.PBRMaterial(
+                baseColorTexture=Image.open(tampon), metallicFactor=0.0, roughnessFactor=1.0, doubleSided=True)
+        veri = trimesh.exchange.gltf.export_glb(sahne, tree_postprocessor=isiksiz)
+        if len(veri) <= en_cok_mb * 1e6:
+            break
+    else:
+        raise RuntimeError(f"GLB {len(veri) / 1e6:.1f} MB; sınır {en_cok_mb} MB.")
     cikti.parent.mkdir(parents=True, exist_ok=True)
-    cikti.write_bytes(trimesh.exchange.gltf.export_glb(sahne, tree_postprocessor=isiksiz))
-    bayt = cikti.stat().st_size
-    if bayt > EN_COK_MB * 1e6:
-        raise RuntimeError(f"GLB {bayt / 1e6:.0f} MB; sınır {EN_COK_MB} MB.")
-    return {"yuz": yuz, "doku_px": kenar, "doku_sayisi": len(sahne.geometry), "glb_bayt": bayt}
+    cikti.write_bytes(veri)
+    return {"yuz": yuz, "doku_px": kenar, "doku_sayisi": len(sahne.geometry), "glb_bayt": len(veri),
+            "jpeg_kalitesi": kalite}
 
 
 def olustur(calisma: str | Path, cikti: str | Path, ilerleme: Callable[[str], None] = lambda m: None,
-            cozunurluk: int = 1, iyilestir: bool = False, is_parcacigi: int = 0) -> DokuluModel:
+            cozunurluk: int = 1, iyilestir: bool = False, is_parcacigi: int = 0,
+            en_cok_yuz: int = EN_COK_YUZ, en_cok_mb: float = EN_COK_MB) -> DokuluModel:
     """calisma: sfm_colmap.rekonstrukte_et'in images/, masks/ ve model/ yazdığı klasör."""
     calisma, sonuc = Path(calisma).resolve(), DokuluModel(Path(cikti))
     model, yogun = calisma / "model", calisma / "mvs"
@@ -269,7 +277,7 @@ def olustur(calisma: str | Path, cikti: str | Path, ilerleme: Callable[[str], No
 
     def yuzey() -> None:
         _kos("ReconstructMesh", yogun, "-i", "yogun.mvs", "-p", "yogun.ply", "-o", "yuzey.ply",
-             "--target-face-num", EN_COK_YUZ, *ortak)
+             "--target-face-num", en_cok_yuz, *ortak)
         _desteksizleri_sil(yogun / "yuzey.ply", yogun / "yogun.ply")
         if not maskeli:
             P = np.array([p.xyz for p in rec.points3D.values()])
@@ -289,7 +297,7 @@ def olustur(calisma: str | Path, cikti: str | Path, ilerleme: Callable[[str], No
              "--max-texture-size", EN_COK_DOKU, "--empty-color", BOS_RENK,
              "--global-seam-leveling", 0, "--local-seam-leveling", 0, *maske_arg, *ortak)
         yukari = np.mean([-im.cam_from_world().matrix()[1, :3] for im in rec.images.values()], axis=0)
-        return _glb_duzenle(yogun / "dokulu.glb", Path(cikti), yukari)
+        return _glb_duzenle(yogun / "dokulu.glb", Path(cikti), yukari, en_cok_mb)
 
     sonuc.sayilar.update(asama("doku", "Doku kaplanıyor", doku))
     return sonuc

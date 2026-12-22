@@ -20,11 +20,13 @@ import numpy as np
 from .geometry import Rekonstruksiyon
 
 
-def kaydet(yol: str | Path, rec: Rekonstruksiyon, baslik: str, aci_hatasi: float) -> Path:
+def kaydet(yol: str | Path, rec: Rekonstruksiyon, baslik: str, aci_hatasi: float, ek: dict | None = None) -> Path:
+    """ek: bilgiye eklenecek alanlar (ör. kategori, spin_id)."""
     yol = Path(yol)
     yol.parent.mkdir(parents=True, exist_ok=True)
     bilgi = {"baslik": baslik, "aci_hatasi": aci_hatasi, "adlar": list(rec.pozlar), "n_goruntu": rec.n_goruntu,
-             "hata_px": rec.hata_px, "f_px": rec.f_px, "yontem": rec.yontem, "sureler": rec.sureler}
+             "hata_px": rec.hata_px, "f_px": rec.f_px, "yontem": rec.yontem, "sureler": rec.sureler,
+             **(ek or {})}
     np.savez_compressed(yol, noktalar=rec.noktalar, renkler=rec.renkler,
                         R=np.array([R for R, _ in rec.pozlar.values()]),
                         t=np.array([t for _, t in rec.pozlar.values()]),

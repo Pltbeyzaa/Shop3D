@@ -34,7 +34,19 @@ outputs/*
 !outputs/06_kayitli_sonuc.png
 !outputs/07_*.png
 !outputs/08_*.png
+!outputs/10_*.png
+!outputs/aday_kolaj.png
+!outputs/ornek/
+# Kayıtlı modeller ve galeri: yalnızca seçilen 10-12 model aşağıda tek tek açılır
 !outputs/kayitli/
+outputs/kayitli/*
+!outputs/kayitli/planter_cc4b362e_36*
+!outputs/kayitli/planter_fb7790b9_36*
+!outputs/kayitli/planter_fb7790b9_18*
+!outputs/galeri/
+outputs/galeri/*
+!outputs/galeri/kategori_tablosu.md
+!outputs/galeri/sonuclar.md
 
 # Yerel ayar ve gizli bilgiler
 .env

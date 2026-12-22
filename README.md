@@ -61,10 +61,20 @@ python scripts/04_reconstruct.py --input data/sample/SceauxCastle/images --metho
 python scripts/04_reconstruct.py --input data/abo/planter_cc4b362e --method opencv --step 2
 python scripts/05_evaluate.py              # uzun sürer, arka planda çalıştırın
 python scripts/07_textured_model.py --input data/sample/SceauxCastle/images   # dokulu GLB
+python scripts/08_galeri_adaylar.py        # kategori tablosu, aday seçimi ve kolaj
+python scripts/09_galeri_uret.py           # galeri kuyruğu (kaldığı yerden sürer; uzun)
 streamlit run app.py                       # web arayüzü
 ```
 
-Arayüzdeki **"Kayıtlı sonuç"** seçeneği, `outputs/kayitli/` içindeki doğrulanmış dokulu modelleri veri indirmeden, hesaplama yapmadan ve internetsiz açar. Yenisini üretmek için: `python scripts/06_save_model.py --input data/abo/planter_cc4b362e --step 2 --texture`.
+Arayüz üç sayfadır:
+
+- **Galeri:** `outputs/kayitli/` içindeki doğrulanmış dokulu modellerin kart ızgarası ve kategori süzgeci. Veri indirmeden ve hesaplama yapmadan açılır.
+- **Model:** döndürülebilir büyük görünüm, orijinal fotoğraflar, ölçüm kartları, GLB indirme ve nokta bulutunun "Teknik görünüm"ü.
+- **Yeni model:** fotoğraf yükleme ve Kameralar → Yoğun bulut → Yüzey → Doku adım göstergesi.
+
+Yazı tipi (`static/fonts/`, Inter, OFL) ve `<model-viewer>` (`assets/`) yereldedir; arayüz internetsiz çalışır. Tek bir model eklemek için: `python scripts/06_save_model.py --input data/abo/planter_cc4b362e --step 2 --texture`.
+
+Galeri üretimi (`09_galeri_uret.py`) her ürün için 36 kare indirir, kameraları hesaplar ve şu kapıyı uygular: kameraların en az %90'ı yerleşmiş, açı hatası 1°'den küçük. Geçen ürünlerin dokulu modeli (en çok 120 bin üçgen, 2048 px doku, 5 MB) üretilir. Durum `outputs/galeri/durum.json` dosyasında, sonuç tablosu `outputs/galeri/sonuclar.md` dosyasındadır.
 
 ## Mimari
 
@@ -85,7 +95,7 @@ fotoğraflar
    │                         → yüzey (Delaunay + graph cut) → doku → GLB
    ▼
    │  src/visualize.py       <model-viewer> (assets/, internetsiz) ve Plotly
- app.py                      Streamlit arayüzü
+ app.py, app_pages/, src/arayuz.py   Streamlit arayüzü (galeri, model, yeni model)
 ```
 
 Her modülün başındaki açıklama o aşamanın ne yaptığını, nedenini ve matematiğini anlatır. Sunum anlatımı `docs/SUNUM_NOTLARI.md` dosyasındadır.

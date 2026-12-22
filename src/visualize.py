@@ -27,14 +27,18 @@ EN_COK_NOKTA = 60_000
 MODEL_VIEWER = Path(__file__).resolve().parent.parent / "assets/model-viewer.min.js"
 
 
-def model_html(glb: bytes, yukseklik: int = 620) -> str:
+def model_html(glb: bytes, yukseklik: int = 620, arka: str = "#f4f5f7", golge: bool = True) -> str:
     """Dokulu modeli döndürülebilir gösteren, kendi kendine yeten HTML. Hem <model-viewer> kodu hem
-    GLB sayfaya gömülür; internet gerekmez."""
+    GLB sayfaya gömülür; internet gerekmez. Ortam ışığı model-viewer'ın yerleşik "neutral"
+    ortamıdır (dosya indirmez). Malzeme ışıksız olduğundan ışık yalnızca gölgeyi etkiler."""
     veri = base64.b64encode(glb).decode()
+    golge_attr = 'shadow-intensity="1" shadow-softness="0.8"' if golge else ""
     return f"""<!doctype html><html lang="tr"><meta charset="utf-8">
-<style>body{{margin:0;background:#f4f5f7}}model-viewer{{width:100%;height:{yukseklik}px;--poster-color:#f4f5f7}}</style>
+<style>html,body{{margin:0;background:{arka}}}model-viewer{{width:100%;height:{yukseklik}px;--poster-color:transparent;
+--progress-bar-color:#6d28d9}}</style>
 <model-viewer alt="Ürünün döndürülebilir dokulu 3B modeli" src="data:model/gltf-binary;base64,{veri}"
- camera-controls auto-rotate rotation-per-second="20deg" camera-orbit="30deg 70deg auto" min-camera-orbit="auto 0deg auto"
+ camera-controls auto-rotate auto-rotate-delay="1500" rotation-per-second="18deg" {golge_attr}
+ environment-image="neutral" exposure="1" camera-orbit="30deg 70deg auto" min-camera-orbit="auto 0deg auto"
  max-camera-orbit="auto 180deg auto" interaction-prompt="none" touch-action="pan-y"></model-viewer>
 <script type="module">{MODEL_VIEWER.read_text(encoding="utf-8")}</script></html>"""
 

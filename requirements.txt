@@ -12,3 +12,5 @@ streamlit
 open3d
 pycolmap
 trimesh
+# İsteğe bağlı: galeri küçük resimleri (09_galeri_uret.py, kurulu Chrome ile). Yoksa ilk fotoğraf kullanılır.
+# playwright
