@@ -34,8 +34,8 @@ olcum = arayuz.olcumler_html(kamera, b.get("aci_hatasi") if b else None, sure, m
 
 
 def benzerler() -> None:
-    ayni = [m for m in arayuz.modeller() if m.kategori == model.kategori and m.kimlik != model.kimlik]
-    diger = [m for m in arayuz.modeller() if m.kategori != model.kategori]
+    ayni = [m for m in arayuz.modeller() if m.kategori_ad == model.kategori_ad and m.kimlik != model.kimlik]
+    diger = [m for m in arayuz.modeller() if m.kategori_ad != model.kategori_ad]
     liste = (ayni + diger)[:4]
     if not liste:
         return

@@ -32,7 +32,8 @@ from .geometry import Rekonstruksiyon
 KOK = Path(__file__).resolve().parent.parent
 KAYITLI, GALERI, ORNEK = KOK / "outputs/kayitli", KOK / "outputs/galeri", KOK / "outputs/ornek"
 KATEGORI_AD = {"PLANTER": "Saksı", "VASE": "Vazo", "PILLOW": "Yastık", "OTTOMAN": "Puf",
-               "LAMP": "Lamba", "STORAGE_BOX": "Saklama", "STOOL_SEATING": "Oturma", "SHOE": "Ayakkabı", "BASKET": "Sepet", "CHAIR": "Sandalye", "ORNEK": "Örnek sahne"}
+               "LAMP": "Lamba", "STORAGE_BOX": "Şifonyer", "STOOL_SEATING": "Oturma", "SHOE": "Ayakkabı", "BASKET": "Sepet",
+               "CHAIR": "Oturma", "ORNEK": "Örnek sahne"}   # sandalye ve tabure aynı galeri kategorisinde
 SENTETIK = "Sentetik görüntü (taranmış modelden render)"
 ADIMLAR = ["Kameralar", "Yoğun bulut", "Yüzey", "Doku"]
 
