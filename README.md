@@ -1,6 +1,6 @@
 # Shop3D – Ürün Fotoğraflarından Dokulu 3B Model
 
-Shop3D, bir ürünün farklı açılardan çekilmiş fotoğraflarından kamera konumlarını hesaplayan ve ürünün gerçek renkli, yüzeyli 3B modelini üreten bir bilgisayarlı görü projesidir. Model web arayüzünde döndürülebilir ve GLB olarak indirilebilir. Nokta bulutu ve kameralar "Teknik görünüm" sekmesindedir (PLY).
+Shop3D, bir ürünün farklı açılardan çekilmiş fotoğraflarından kamera konumlarını hesaplayan ve ürünün gerçek renkli, yüzeyli 3B modelini üreten bir bilgisayarlı görü projesidir. Model web arayüzünde döndürülebilir ve GLB olarak indirilebilir. Nokta bulutu ve kameralar "Teknik görünüm" sekmesindedir(PLY).
 
 ![Beton saksının dokulu modeli](outputs/07_beton_saksi_model.png)
 
@@ -8,6 +8,18 @@ Projede iki rekonstrüksiyon yöntemi var:
 
 - **Kendi SfM hattımız (OpenCV + SciPy):** SIFT/ORB, essential matris, PnP, üçgenleme ve bundle adjustment adımlarını açıkça uygular. Amacı, kütüphanelerin arka planda ne yaptığını göstermektir.
 - **pycolmap hattı:** COLMAP'in seyrek rekonstrüksiyonu. Karşılaştırma ve asıl sonuç için kullanılır.
+
+## İçindekiler
+
+- [Kurulum](#kurulum)
+- [Veri setleri](#veri-setleri)
+- [Çalıştırma](#çalıştırma)
+- [Mimari](#mimari)
+- [Değerlendirme sonuçları](#değerlendirme-sonuçları)
+- [Sınırlılıklar](#sınırlılıklar)
+- [Gerçek kullanım: satıcılar için fotoğraflama kılavuzu](#gerçek-kullanım-satıcılar-için-fotoğraflama-kılavuzu)
+- [Gelecek çalışmalar](#gelecek-çalışmalar)
+- [Kaynaklar ve lisans](#kaynaklar-ve-lisans)
 
 ## Kurulum
 
@@ -45,15 +57,156 @@ macOS / Linux için aynı sayfadaki `OpenMVS_macOS_arm64.zip` ya da `OpenMVS_Ubu
 
 Taşınabilir `blender-5.3.1-windows-x64.zip` dosyasını <https://download.blender.org/release/Blender5.3/> adresinden indirip `tools/` altına açın (SHA256 `7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005`). Ayakkabı taramaları `data/gso/<ad>/` altına Gazebo Fuel'den indirilir: `https://fuel.gazebosim.org/1.0/GoogleResearch/models/<ad>/tip/<ad>.zip`.
 
-## Veri
+## Veri setleri
 
-Görüntüler depoda yok; iki komutla indirilir. ABO betiği yalnızca metadata'yı (~95 MB) ve seçilen 5 ürünün karelerini alır, 40 GB'lık arşivi indirmez. Yarıda kalırsa yeniden çalıştırın, kaldığı yerden sürer.
+> **Veri setleri bu depoda ve teslim zip'inde yoktur.** Lisans ve boyut nedeniyle yalnızca kod, sonuç görselleri, tablolar ve üretilen 3B modeller (`outputs/`) paylaşılır. Görüntüler aşağıdaki bağlantılardan ve betiklerle indirilir. ABO ürün fotoğrafları (`outputs/galeri/*_fotolar/`) da teslim zip'ine konmamıştır.
+
+### Özet
+
+| Veri seti | Bağlantı | Lisans | Tür | Görüntü sayısı | Kullanılan ürün | Projedeki rolü |
+|---|---|---|---|---|---|---|
+| **Amazon Berkeley Objects (ABO)** | <https://amazon-berkeley-objects.s3.amazonaws.com/index.html> | CC BY 4.0 | Gerçek fotoğraf (döner tabla) | Ürün başına 72 (5° aralık); değerlendirmede 5 × 72, galeride ürün başına 36 | Değerlendirme 5, galeri 38 aday | Asıl veri: yöntem karşılaştırması (60 deneme) ve galerideki 19 ürün |
+| **Google Scanned Objects (GSO)** | <https://app.gazebosim.org/GoogleResearch/fuel/collections/Scanned%20Objects%20by%20Google%20Research> | CC BY 4.0 | Sentetik render (taranmış 3B modelden, Blender) | Ayakkabı başına 36 (2 halka × 18) | 6 ayakkabı | ABO'da olmayan ayakkabı kategorisi; gerçek geometriye göre yüzey doğruluğu ölçümü |
+| **SceauxCastle (openMVG)** | <https://github.com/openMVG/ImageDataset_SceauxCastle> | © 2012 Pierre Moulon (openMVG örnek verisi) | Gerçek fotoğraf (sahne) | 11 | — (bina cephesi) | Hızlı test, iki görüntü geometrisi ve öznitelik görselleri (`outputs/02_*`, `03_*`) |
+| MVImgNet | <https://gaplab.cuhk.edu.cn/projects/MVImgNet/> | Başvuru formuyla, yalnızca araştırma amaçlı | Gerçek video kareleri | ~6,5 milyon kare, ~219 bin video | — | **Kullanılmadı:** erişim başvuru formuna bağlı ve veri çok büyük; tek tek ürün indirilemiyor |
+| ETH3D | <https://www.eth3d.net/> | CC BY-NC-SA 4.0 | Gerçek fotoğraf (yüksek çözünürlüklü sahneler) | Sahne başına onlarca | — | **Kullanılmadı:** ürün değil, iç ve dış mekân sahneleri; e-ticaret senaryosuna uymuyor |
+
+### Amazon Berkeley Objects (ABO)
+
+**Yapısı.** ABO, Amazon'un gerçek ürün kataloğundan oluşur. Bizim kullandığımız kısım "spin" görüntüleridir: **8.209 ürün** döner tablada beyaz zemin önünde **360°** çekilmiş, her ürün için **72 kare**, kareler arasında **5°** dönme var. Ürünün adı ve tipi `abo-listings.tar`, karelerin açısı ve adresi `spins.csv.gz` dosyasındadır. Her kare S3 üzerinde ayrı bir adrestedir; bu yüzden 40 GB'lık arşivin tamamı yerine yalnızca gereken ürünlerin kareleri indirilir.
+
+**Ayakkabı neden yok?** Hedef kategori ayakkabıydı, ancak spin çekimi olan 8.209 ürün arasında **hiç ayakkabı yok**; çanta da yalnızca 3 tane (`outputs/galeri/kategori_tablosu.md`). En kalabalık spin kategorileri mobilya ve ev eşyasıdır (sandalye 1.159, kanepe 810, halı 803). Bu yüzden ABO'dan, ayakkabıya benzeyen özellikler taşıyan (küçük, sabit geometrili, dokulu) ev ürünleri seçildi; ayakkabılar ise GSO'dan sentetik olarak üretildi (aşağıda).
+
+**Galeri için ürün seçim ölçütleri** (`scripts/08_galeri_adaylar.py`):
+
+1. **Ad süzgeci:** Adında beyaz, siyah, cam, metal, ayna ya da parlak geçen ürünler elenir; MVS bu yüzeylerde eşleşecek doku bulamaz.
+2. **İlk kare ölçümü:** Her adayın yalnızca ilk karesi indirilir, beyaz zemin maskesiyle ürün ayrılır ve şu değerler ölçülür: doku (maske içindeki SIFT noktası / 1000 piksel), beyaz ve koyu piksel oranı, doluluk (ince bacaklı ürünlerde düşük). Puan = doku × (1 − beyaz − koyu). Doluluğu 0,45'in altında olanlar ve ürünün karenin %8'inden azını kapladığı kareler elenir.
+3. **Tekrar yok:** Aynı ürünün renk seçenekleri tek sayılır.
+4. **Kalite kapıları:** Seçilen ürünler 36 kareyle (10° aralık) işlenir. Önce kamera kapısı uygulanır: kameraların en az %90'ı yerleşmeli ve açı hatası 1°'den küçük olmalı. Sonra yüzey kalite kapısı: havada kopuk yassı parça olmamalı, açık kenar uzunluğu / √alan en çok 8, dokusuz alan en çok %1 olmalı.
+
+**Galeri kategorileri** (38 aday: ilk seçimden 32, bir kategori tamamen elenirse diye eklenen 6 yedek):
+
+| Kategori (galeride) | ABO `product_type` | Aday | Kamera kapısını geçen | Galeride |
+|---|---|---:|---:|---:|
+| Yastık | PILLOW | 6 | 2 | 2 |
+| Lamba | LAMP | 6 | 3 | 2 |
+| Saksı | PLANTER | 5 | 3 | 3 |
+| Vazo | VASE | 5 | 4 | 4 |
+| Puf | OTTOMAN | 5 | 2 | 2 |
+| Oturma | STOOL_SEATING, CHAIR | 4 + 2 | 1 + 1 | 2 |
+| Şifonyer | STORAGE_BOX | 3 | 2 | 2 |
+| Sepet | BASKET | 2 | 2 | 2 |
+| **Toplam** | | **38** | **20** | **19** |
+
+Kamera kapısını geçip galeriye girmeyen tek ürün beyaz abajurlu lambadır (`43b343f1`): beyaz abajur, beyaz zemin maskesiyle birlikte fotoğraflardan silindiği için yüzey kalite kapısını geçemedi. Kalan ürünlerin neden elendiği `outputs/galeri/sonuclar.md` dosyasındadır; en sık nedenler tekrarlayan desen (kamera açıları kayıyor) ve beyaz ya da dokusuz yüzeylerdir (kameralar yerleşmiyor).
+
+**Galerideki 19 ABO ürünü:**
+
+| Türkçe ad | ABO kodu (spin_id) | Kategori |
+|---|---|---|
+| Ahşap gövdeli lamba | `43117345` | Lamba |
+| Yeşil seramik lamba | `03bad7dd` | Lamba |
+| Ahşap bar taburesi | `2d7e021b` | Oturma |
+| Ahşap sandalye | `638dc61b` | Oturma |
+| Bej kumaş puf | `082d09e8` | Puf |
+| Yazı desenli puf | `1a52d3ff` | Puf |
+| Beton saksı | `fb7790b9` | Saksı |
+| Desenli taş saksı | `45f8623c` | Saksı |
+| Terrazzo saksı | `cc4b362e` | Saksı |
+| Hasır sepet seti | `b4ab2408` | Sepet |
+| Örgü desenli sepet seti | `efb12a18` | Sepet |
+| Eskitme meşe şifonyer | `1418df52` | Şifonyer |
+| Geniş ahşap şifonyer | `6016cb0c` | Şifonyer |
+| Beyaz vazo | `c07a3bcf` | Vazo |
+| Gri çizgili vazo | `9ea6fe23` | Vazo |
+| Hasır desenli vazo | `50ac927c` | Vazo |
+| Seramik vazo | `984f2b39` | Vazo |
+| Çiçekli bahçe minderi | `0bc58ce2` | Yastık |
+| Çiçekli oturma minderi | `08a4bdeb` | Yastık |
+
+### Değerlendirme seti (5 ABO ürünü)
+
+Yöntem karşılaştırması (`scripts/05_evaluate.py`, sonuçlar aşağıda) için 5 ürün, farklı zorlukları temsil etsin diye elle seçildi:
+
+| Ürün | ABO kodu | Neden seçildi |
+|---|---|---|
+| Terrazzo saksı (ahşap ayaklı) | `cc4b362e` | Benekli, görünürde tekrarsız doku (sonradan ~80°'de bir tekrar ettiği ölçüldü) |
+| Taş saksı | `3ac49adb` | Renk geçişli, ince çapraz doku |
+| Beton saksı | `fb7790b9` | El boyaması desen |
+| Siyah laptop çantası | `61200078` | Öncelikli kategori (çanta), koyu ve az dokulu kumaş |
+| Beyaz vazo | `c07a3bcf` | Sınırlılık örneği: tek renkli yüzey |
+
+Her ürünün 72 karesinden düzenli aralıklı **alt kümeler** alındı: **72** (her kare, 5°), **36** (her 2. kare, 10°), **18** (her 4. kare, 20°) ve **9** (her 8. kare, 40°). 5 ürün × 3 yöntem (COLMAP, kendi hattımız SIFT, kendi hattımız ORB) × 4 alt küme = **60 deneme**. Döner tabla kare başına tam 5° döndüğü için gerçek kamera açıları bilinir ve açı hatası doğrudan ölçülebilir.
+
+### Google Scanned Objects (GSO): 6 ayakkabı
+
+ABO'da ayakkabı olmadığı için ayakkabılar GSO'daki **taranmış gerçek ayakkabılardan** üretildi. Gerçek ayakkabı fotoğraflarıyla test edilmedi; taranmış GSO modellerinden render edilen sentetik görüntülerle test edildi.
+
+| Galerideki ad | GSO modeli | Tür |
+|---|---|---|
+| Mavi koşu ayakkabısı | `Cascadia_8_Color_AquariusHibscsBearingSeaBlk_Size_50` (Brooks Cascadia 8) | Spor ayakkabı |
+| Pembe koşu ayakkabısı | `Ghost_6_Color_MdngtDenmPomBrtePnkSlvBlk_Size_50` (Brooks Ghost 6) | Spor ayakkabı |
+| Deri kayık ayakkabısı | `Mens_Billfish_Ultra_Lite_Boat_Shoe_in_Dark_Brown_Blue_c6zDZTtRJr6` (Sperry Billfish) | Kayık ayakkabısı |
+| Altın sandalet | `NAPA_VALLEY_NAVAJO_SANDAL` (Jack Rogers Navajo) | Sandalet |
+| Kırmızı bot | `Timberland_Mens_Earthkeepers_Newmarket_6Inch_Cupsole_Boot` (Timberland Newmarket) | Bot |
+| Leopar desenli bot | `Womens_Hikerfish_Boot_in_Black_Leopard_ridcCWsv8rW` (Sperry Hikerfish) | Bot |
+
+**Render ayarları** (`scripts/10_gso_render.py`, Blender 5.3.1, arayüzsüz): ayakkabının çevresinde iki yükseklikte (20° ve 45°) 18'er kare, toplam **36 görüntü**; 1024 × 1024 piksel; 50 mm odak (36 mm sensör); nesne kadrajın yaklaşık %95'ini kaplar; EEVEE motoru; beyaz ortam ışığı ve üstten bir alan ışığı; arka plan saydam render edilip beyaz zemine oturtulur (ABO çekimlerine benzesin diye). Her karenin **gerçek kamera pozu** (`pozlar.json`) kaydedilir.
+
+**Neden sentetik?** Elimizde 360° ayakkabı fotoğrafı yoktu. GSO'da ürünün gerçek 3B geometrisi bulunduğu için yalnızca kamera açılarını değil, **ürettiğimiz yüzeyin gerçeğe ne kadar yakın olduğunu** da ölçebiliyoruz. Bunun bedeli: görüntüler fotoğraf değildir (ışık tekdüze; bulanıklık, gürültü ve yansıma yok; kamera kusursuz bir yörüngede). Bu yüzden ayakkabılar galeride **"Sentetik"** etiketiyle durur, sonuçları ABO ürünleriyle aynı tabloda karşılaştırılmaz ve hattın **üst sınırı** olarak okunmalıdır.
+
+**Yüzey doğruluğu nasıl ölçüldü** (`src/dogruluk.py`):
+
+1. Ölçek belirsiz olduğu için önce benzerlik dönüşümü bulunur: kamera merkezleri iki tarafta eşleşik nokta kümesidir, **Umeyama** yöntemi dönmeyi, ölçeği ve ötelemeyi verir.
+2. Ardından **ölçekli ICP** ile yüzeyler hizalanır (en uzak %10 eşleşme atılır).
+3. Uzaklık iki yönde ölçülür ve ürün köşegenine oranlanır: **doğruluk** (bizim yüzeyden taramaya) ve **tamlık** (taramadan bizim yüzeye); ortalama ve %90'lık değer raporlanır. Aynı yüzeyi iki kez örneklemenin verdiği taban yaklaşık %0,2'dir.
+
+Altı ayakkabıda ortalama sapma 0,5–1,0 mm (köşegenin yaklaşık %0,2'si) çıktı; ayrıntı `outputs/galeri/ayakkabi_sonuclar.md` ve model sayfalarındaki "Yüzey sapması" ölçümündedir.
+
+### İndirme ve klasör yapısı
+
+| Komut | Ne indirir / üretir | Nereye | Yaklaşık boyut |
+|---|---|---|---|
+| `python scripts/00_download_abo.py` | ABO metadata (`spins.csv.gz`, `abo-listings.tar`) ve değerlendirme setinin 5 × 72 karesi | `data/abo/_metadata/`, `data/abo/<tip>_<kod>/` | ~95 MB metadata + ürün başına ~4 MB |
+| `python scripts/00_download_abo.py --list` | Yalnızca ürün tipi tablosu (görüntü indirmez) | — | — |
+| `python scripts/08_galeri_adaylar.py` | Galeri adaylarının yalnızca ilk karesi | `data/abo/_ilk_kareler/` | ~19 MB |
+| `python scripts/09_galeri_uret.py`, `12_yedek_kuyruk.py` | Galeri ürünlerinin 36'şar karesi (kaldığı yerden sürer) | `data/abo/<tip>_<kod>/` | 38 ürün, ~150 MB |
+| Elle, Gazebo Fuel'den (aşağıdaki komut) | GSO ayakkabı taramaları (mesh + doku) | `data/gso/<model>/` | ~120 MB |
+| `python scripts/11_gso_uret.py` | Blender ile 36'şar sentetik görüntü ve pozlar (`10_gso_render.py`'yi çağırır) | `data/gso_render/<model>/` | ~19 MB |
+| `git clone --depth 1 https://github.com/openMVG/ImageDataset_SceauxCastle.git data/sample/SceauxCastle` | 11 Sceaux fotoğrafı | `data/sample/SceauxCastle/` | ~25 MB |
+| `python scripts/13_yuzey_onar.py` | Ara dosyalar (indirme değil; silinebilir) | `data/onarim/` | ~1,4 GB |
+
+GSO taramalarını indirmek için (PowerShell, her model için):
+
+```powershell
+$ad = "NAPA_VALLEY_NAVAJO_SANDAL"
+Invoke-WebRequest "https://fuel.gazebosim.org/1.0/GoogleResearch/models/$ad/tip/$ad.zip" -OutFile "data/gso/_zip/$ad.zip"
+Expand-Archive "data/gso/_zip/$ad.zip" "data/gso/$ad"
+```
 
 ```
-git clone --depth 1 https://github.com/openMVG/ImageDataset_SceauxCastle.git data/sample/SceauxCastle
-python scripts/00_download_abo.py          # 5 ürün x 72 görüntü -> data/abo/
-python scripts/00_download_abo.py --list   # yalnızca ürün tipi tablosu
+data/
+├── abo/
+│   ├── _metadata/          spins.csv.gz, abo-listings.tar, spin_urunleri.json
+│   ├── _ilk_kareler/       adayların ilk kareleri (<kod>.jpg)
+│   └── <tip>_<kod>/        00.jpg ... 70.jpg (36 ya da 72 kare), info.json
+├── gso/
+│   ├── _zip/               indirilen arşivler
+│   └── <GSO modeli>/       meshes/, materials/ (tarama)
+├── gso_render/<GSO modeli>/  00.jpg ... 35.jpg, pozlar.json
+├── sample/SceauxCastle/    images/ (11 fotoğraf + K.txt)
+└── onarim/                 13_yuzey_onar.py çalışma klasörleri (geçici)
 ```
+
+Betikler yarıda kalırsa yeniden çalıştırılabilir; indirilmiş dosyalar atlanır.
+
+### Lisans ve atıf
+
+- **Amazon Berkeley Objects:** "Data: Amazon Berkeley Objects, Amazon.com", CC BY 4.0. Collins vd., *ABO: Dataset and Benchmarks for Real-World 3D Object Understanding*, CVPR 2022. `outputs/` altındaki ABO ürünlerinin modelleri, küçük resimleri ve nokta bulutları bu veriden üretilmiştir.
+- **Google Scanned Objects:** Google Research, CC BY 4.0. Downs vd., *Google Scanned Objects: A High-Quality Dataset of 3D Scanned Household Items*, ICRA 2022. Taramalar depoda dağıtılmaz; ayakkabı modelleri bu taramalardan render edilen sentetik görüntülerden üretilmiştir.
+- **SceauxCastle:** Fotoğraflar © 2012 Pierre Moulon, openMVG örnek veri seti (<https://github.com/openMVG/ImageDataset_SceauxCastle>).
+- **MVImgNet:** Yu vd., *MVImgNet: A Large-scale Dataset of Multi-view Images*, CVPR 2023. Kullanılmadı.
+- **ETH3D:** Schöps vd., *A Multi-View Stereo Benchmark with High-Resolution Images and Multi-Camera Videos*, CVPR 2017. Kullanılmadı.
 
 ## Çalıştırma
 
@@ -108,17 +261,6 @@ fotoğraflar
 ```
 
 Her modülün başındaki açıklama o aşamanın ne yaptığını, nedenini ve matematiğini anlatır. Sunum anlatımı `docs/SUNUM_NOTLARI.md` dosyasındadır.
-
-## Değerlendirilen veri setleri ve neden ABO seçildi
-
-| Veri seti | Karar | Neden |
-|---|---|---|
-| **Amazon Berkeley Objects (ABO)** | Asıl veri | Gerçek Amazon ürünleri, yani doğrudan e-ticaret senaryosu. Ürün başına 72 kare, 5° aralık. Tek tek indirilebiliyor, lisansı açık. |
-| SceauxCastle (openMVG) | Hızlı test | 11 görüntü, dokulu yapı, bilinen kamera matrisi |
-| MVImgNet | Kullanılmadı | Çok büyük ve erişim için form gerekiyor |
-| ETH3D | Kullanılmadı | Ürün değil, sahne odaklı |
-
-**Ayakkabı hakkında:** Hedef kategori ayakkabıydı, ancak ABO'nun 360° görüntüsü olan 8209 ürünü arasında ayakkabı yok; çanta yalnızca 2 adet. Bu yüzden aynı özellikleri taşıyan (küçük, sabit geometrili) ürünler seçildi: üç dokulu saksı, bir laptop çantası ve beyaz bir vazo. Sistem ayakkabı üzerinde **test edilmedi**.
 
 <!-- SONUCLAR -->
 ## Değerlendirme sonuçları
